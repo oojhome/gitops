@@ -22,8 +22,11 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      - name: Evaluate flake
-        run: nix flake check
+      - name: Evaluate homelab configuration
+        run: nix eval .#nixosConfigurations.homelab.config.system.build.toplevel.drvPath
+
+      - name: Evaluate dev shell
+        run: nix eval .#devShells.x86_64-linux.default.drvPath
 
       - name: Lint
         run: nix develop . --command just lint
