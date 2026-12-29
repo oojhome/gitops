@@ -7,7 +7,8 @@ The previous homelab configuration is preserved on the `archive` branch.
 ## Layout
 
 - `.github/workflows/` — CI checks
-- `hosts/homelab/` — NixOS configuration for the homelab host
+- `hosts/homelab/` — NixOS configuration for the bare-metal homelab host
+- `hosts/homelab-wsl/` — NixOS-WSL configuration for running the homelab in WSL until bare metal
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
 - `flake.nix` — NixOS hosts, packages, dev shell, checks, formatter
 - `Justfile` — common tasks
@@ -24,7 +25,7 @@ Run inside the dev shell (`nix develop`):
 | `just check` | Validate flake syntax/inputs/outputs |
 | `just test` | Run `check` + `lint` |
 | `just commits` | Check commit messages follow Conventional Commits |
-| `just switch <host>` | Switch the current machine to a host (`homelab`) |
+| `just switch <host>` | Switch the current machine to a host (`homelab` or `homelab-wsl`) |
 | `just update` | Update `flake.lock` |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
@@ -54,9 +55,12 @@ Run inside the dev shell (`nix develop`):
    nix develop
    ```
 
-4. Switch the host (on first run, `just switch` copies `/etc/nixos/hardware-configuration.nix` into `hosts/homelab/`):
+4. Switch the host (on first run, `just switch` copies `/etc/nixos/hardware-configuration.nix` into the host directory):
 
    ```sh
+   # On the current NixOS-WSL host:
+   just switch homelab-wsl
+   # On bare metal later:
    just switch homelab
    ```
 
