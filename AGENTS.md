@@ -2,7 +2,7 @@
 
 ## Repo
 
-This is the NixOS homelab infrastructure repo. It is being migrated from `ujaandas/homelab` to `oojhome/gitops` (or a similarly named org repo). `dotfiles` remains a separate personal repo under `ujaandas`.
+This is the NixOS homelab infrastructure repo, now at `oojhome/gitops` (migrated from `ujaandas/homelab`, which remains as a legacy remote). `dotfiles` remains a separate personal repo under `ujaandas`.
 
 See `docs/architecture.md` for the full planned architecture and decisions.
 
@@ -22,6 +22,9 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 - `deploy-rs` is wired as a flake input and `checks` include `deployChecks`, but `deploy.nodes` is still empty.
 - `.github/workflows/checks.yml` runs lint/format checks and commit-message checks on Linux; it does not yet build images or deploy.
 - `AGENTS.md` and `docs/architecture.md` were added to preserve context for new OpenCode sessions on other machines.
+- `oojhome/.github` holds the org profile + reusable `nix-checks` and `conventional-commits` workflows.
+- `oojhome/iac` (OpenTofu) manages repo settings and rulesets for `.github`, `gitops`, and `iac`. `oojhome` is on GitHub Free, so rulesets only work on public repos: all three are public. Do not commit plaintext secrets.
+- `main` protection on `gitops` requires PRs + `checks`/`commits` status checks (0 required approvals because solo org); `.github` and `iac` require PRs. Use a branch + PR for changes, not direct pushes.
 
 ## Commands
 

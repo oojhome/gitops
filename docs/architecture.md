@@ -13,7 +13,7 @@
 
 | Repo | Purpose |
 | --- | --- |
-| `oojhome/gitops` | NixOS hosts/guests, microvm.nix, disko disk configs, deploy-rs, image outputs, secret files, runner config |
+| `oojhome/gitops` | NixOS hosts/guests, microvm.nix, disko disk configs, deploy-rs, image outputs, secret files, runner config (this repo) |
 | `oojhome/k8s` | Flux CD cluster manifests, Helm releases, SOPS-encrypted secrets |
 | `oojhome/containers` | Source for custom OCI images (Nix/dockerTools/nix2container or Dockerfiles); images are published to GHCR/Zot, not stored in git |
 | `oojhome/iac` | OpenTofu/Terraform for GitHub org rulesets/settings, Cloudflare DNS, external resources |
@@ -84,3 +84,4 @@ Preferred approach: `sops-nix` for NixOS + SOPS/age for Flux/Kubernetes, one too
 - Add deploy-rs nodes + self-hosted runner + deploy workflow.
 - Add 3 microVM k3s configs, `k8s` Flux repo, ops runner, NAS/media/game/mesh VMs.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
+- `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, and `iac` are public. Protected-branch rules exist for all three; `gitops` requires `checks` and `commits` status checks.
