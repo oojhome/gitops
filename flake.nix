@@ -40,7 +40,19 @@
     }:
     let
       username = "ooj";
-      systems = [ "x86_64-linux" ];
+      system = "x86_64-linux";
+      systems = [ system ];
+      homelabHardware = ./hosts/homelab/hardware-configuration.nix;
+
+      mkSystem =
+        modules:
+        nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username;
+          };
+          modules = [ dotfiles.inputs.home-manager.nixosModules.home-manager ] ++ modules;
+        };
 
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
@@ -65,30 +77,16 @@
         };
     in
     {
-      nixosConfigurations.homelab = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = inputs // {
-          inherit username;
-        };
-        modules = [
-          dotfiles.inputs.home-manager.nixosModules.home-manager
-          ./hosts/homelab
-        ]
-        ++ nixpkgs.lib.optional (builtins.pathExists ./hosts/homelab/hardware-configuration.nix) ./hosts/homelab/hardware-configuration.nix;
-      };
+      nixosConfigurations.homelab = mkSystem (
+        [ ./hosts/homelab ]
+        ++ nixpkgs.lib.optionals (builtins.pathExists homelabHardware) [ homelabHardware ]
+        ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ]
+      );
 
-      nixosConfigurations.homelab-wsl = nixpkgs.lib.nixosSystem {
-        system = "x86_64-linux";
-        specialArgs = inputs // {
-          inherit username;
-        };
-        modules = [
-          wsl.nixosModules.default
-          dotfiles.inputs.home-manager.nixosModules.home-manager
-          ./hosts/homelab-wsl
-        ]
-        ++ nixpkgs.lib.optional (builtins.pathExists ./hosts/homelab-wsl/hardware-configuration.nix) ./hosts/homelab-wsl/hardware-configuration.nix;
-      };
+      nixosConfigurations.homelab-wsl = mkSystem [
+        wsl.nixosModules.default
+        ./hosts/homelab-wsl
+      ];
 
       # Build packages or images
       packages = forEachSystem (pkgs: {
