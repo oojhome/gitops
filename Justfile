@@ -26,11 +26,21 @@ test: check lint
 switch host:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ ! -f "hosts/$1/hardware-configuration.nix" ] && [ -f /etc/nixos/hardware-configuration.nix ]; then
-      cp /etc/nixos/hardware-configuration.nix "hosts/$1/hardware-configuration.nix"
-      git add "hosts/$1/hardware-configuration.nix"
+    if [ "$1" = "homelab" ] && [ ! -f "hosts/homelab/hardware-configuration.nix" ] && [ -f /etc/nixos/hardware-configuration.nix ]; then
+      cp /etc/nixos/hardware-configuration.nix "hosts/homelab/hardware-configuration.nix"
+      git add "hosts/homelab/hardware-configuration.nix"
     fi
     exec nh os switch ".#$1"
+
+# Apply this machine's configuration (used by the self-hosted deploy workflow)
+deploy:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if grep -qi microsoft /proc/version; then
+      exec just switch homelab-wsl
+    else
+      exec just switch homelab
+    fi
 
 # Check commit messages follow Conventional Commits
 commits range="origin/main..HEAD":
