@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+if ! command -v cog >/dev/null 2>&1; then
+  echo "commit-msg: cog not found; run this commit from 'nix develop'" >&2
+  exit 1
+fi
+
+exec cog verify --file "$1" --ignore-merge-commits --ignore-fixup-commits
