@@ -1,0 +1,86 @@
+# Homelab architecture
+
+## Goals
+
+- Declarative, reproducible NixOS host and guest definitions.
+- GitOps workflow in the `oojhome` GitHub org: PRs only, PR checks, protected `main`, conventional commits.
+- Fast recovery: per-host disk images built in CI, plus deploy-rs for day-to-day VM updates.
+- Kubernetes HA learning lab: 3 microVMs running k3s with embedded etcd.
+- Proper secret management: encrypted secrets in git, never decrypted in CI.
+- Move from the current NixOS-WSL/bootstrap environment to bare metal without a manual install process.
+
+## Repository layout
+
+| Repo | Purpose |
+| --- | --- |
+| `oojhome/gitops` | NixOS hosts/guests, microvm.nix, disko disk configs, deploy-rs, image outputs, secret files, runner config |
+| `oojhome/k8s` | Flux CD cluster manifests, Helm releases, SOPS-encrypted secrets |
+| `oojhome/containers` | Source for custom OCI images (Nix/dockerTools/nix2container or Dockerfiles); images are published to GHCR/Zot, not stored in git |
+| `oojhome/iac` | OpenTofu/Terraform for GitHub org rulesets/settings, Cloudflare DNS, external resources |
+| `oojhome/docs` | MkDocs Material site: architecture, runbooks, disaster recovery, service catalog |
+| `oojhome/.github` | Org profile, community health files, reusable workflows |
+
+`dotfiles` stays personal (`ujaandas/dotfiles`).
+
+## Compute topology
+
+Start with the `homelab` physical host (hypervisor) and 3 small microVMs for k3s:
+
+- `kube-1`, `kube-2`, `kube-3`: k3s server nodes with embedded etcd, combined control-plane/worker
+- `ops` (later): self-hosted GitHub Actions runner, monitoring, backups, local registry/cache
+- `nas` (later): ZFS/Samba/NFS; consider host ZFS instead given weak hardware
+- `media` (later): Jellyfin + *arr; iGPU passthrough decision needed
+- `game` (later): Minecraft; persistent world volume
+- `mesh` (later): NetBird control plane
+- dev VMs: ephemeral microVMs for learning/experiments
+
+Three VMs on one host is a Kubernetes HA *lab* (etcd quorum, drains, upgrades), not true HA against physical host failure. Stateless apps can be replicated; stateful pets get one instance plus backups unless a specific HA setup is worth it.
+
+## Virtualization
+
+Use microvm.nix (`github:microvm-nix/microvm.nix`, main branch pinned in `flake.lock`). Recent changes to be aware of:
+
+- No tagged releases; CI tracks main.
+- Added alioth VMM.
+- virtiofsd options moved from host to the microvm module; virtiofsd scripts moved to guest package `bin/`; breaking for old configs.
+- Store disk defaults to O_DIRECT on supported VMMs; faster erofs/bubblewrap store disk builds; dedupe no longer default.
+- Booted runners are gc-rooted; runner args forwarded; volume images use `truncate`.
+- Older 0.5.0 changes: multi-queue tap, KSM default, QEMU TCG, `microvm.deploy.rebuild`, microvm user no longer in `disk` group.
+
+## Deployments and CI/CD
+
+Two loops:
+
+1. **NixOS / VM loop**
+   - PRs run on GitHub-hosted runners: lint, format, evaluate flake outputs, conventional commits.
+   - Merge to `main` triggers deployment via self-hosted runner (initially host or `ops` microVM): `nh os switch .#homelab` and deploy-rs for microVM nodes.
+   - deploy-rs magic rollback enabled for guests. Host updates should preserve previous generations; runner inside the host cannot rescue a dead host, so an external runner may be added later for host recovery.
+2. **Kubernetes loop**
+   - Flux CD in the k3s cluster watches `oojhome/k8s`.
+   - Images built by `oojhome/containers` Actions are referenced by digest; Renovate/manual PR updates.
+   - Secrets: SOPS/age in `oojhome/k8s`.
+
+Images:
+
+- Use disko disk configs per host/guest; build raw/qcow2 images in Actions (`config.system.build.diskoImagesScript` or NixOS image outputs) and publish GitHub Release assets with checksums (last N retained).
+- Recovery images don't replace state backups; persistent data and host/cluster secret identities must be backed up separately.
+- Identity strategy TBD: TPM2 sealing, recovery USB, or offline age key backup.
+
+## Secrets
+
+Preferred approach: `sops-nix` for NixOS + SOPS/age for Flux/Kubernetes, one toolchain and one admin workflow. `agenix` has nicer per-secret DX but is NixOS-only; keeping both agenix (host) and SOPS (K8s) is also acceptable. CI never decrypts secrets. Use separate recipients/keys for hosts and cluster.
+
+## Registry and build cache
+
+- Nix binary cache (e.g. attic/harmonia) is more useful than an OCI registry for this stack; keep an off-host copy.
+- Custom OCI images: GHCR initially; optional local Zot mirror/pull-through cache later. Local registry is never the sole source of truth.
+- GitHub Releases hold recovery images.
+
+## Known issues / follow-ups
+
+- OpenWrt package evaluation fails on Linux due to IFD in `nix-openwrt-imagebuilder`; skipped in `just check` and CI until fixed.
+- `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
+- Add agenix/sops-nix secrets scaffold and host key/identity backup procedure.
+- Add deploy-rs nodes + self-hosted runner + deploy workflow.
+- Add 3 microVM k3s configs, `k8s` Flux repo, ops runner, NAS/media/game/mesh VMs.
+- Remove Dotfiles CI (done in `ujaandas/dotfiles`).
