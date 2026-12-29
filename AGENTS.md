@@ -26,6 +26,7 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 - `oojhome/.github` holds the org profile + reusable `nix-checks` and `conventional-commits` workflows.
 - `oojhome/iac` (OpenTofu) manages repo settings and rulesets for `.github`, `gitops`, and `iac`. `oojhome` is on GitHub Free, so rulesets only work on public repos: all three are public. Do not commit plaintext secrets.
 - `main` protection on `gitops` requires PRs + `checks`/`commits` status checks (0 required approvals because solo org); `.github` and `iac` require PRs. Use a branch + PR for changes, not direct pushes.
+- Merging to `main` triggers the `Deploy` workflow (`just deploy`) on the self-hosted `homelab` runner. It is gated behind the `HOMELAB_DEPLOY_ENABLED` repository variable until a runner is registered. `just deploy` auto-detects WSL vs bare metal.
 
 ## Commands
 

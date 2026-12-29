@@ -26,6 +26,7 @@ Run inside the dev shell (`nix develop`):
 | `just test` | Run `check` + `lint` |
 | `just commits` | Check commit messages follow Conventional Commits |
 | `just switch <host>` | Switch the current machine to a host (`homelab` or `homelab-wsl`) |
+| `just deploy` | Apply the current machine's host config (used by the deploy workflow) |
 | `just update` | Update `flake.lock` |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
@@ -69,6 +70,21 @@ Run inside the dev shell (`nix develop`):
    ```sh
    just build openwrt
    ```
+
+## Automatic deployment
+
+Merging a PR to `main` runs the `Deploy` workflow on a self-hosted runner on the homelab; it runs `just deploy`, which picks `homelab-wsl` when running under WSL and `homelab` on bare metal.
+
+Bootstrap once:
+
+1. Register a self-hosted GitHub Actions runner for `oojhome/gitops` on the homelab with the `homelab` label (in addition to `self-hosted`).
+2. Enable the deploy job:
+
+   ```sh
+   nix run nixpkgs#gh -- variable set HOMELAB_DEPLOY_ENABLED -b true -R oojhome/gitops
+   ```
+
+Until that variable is set, the deploy job is skipped and merges do not queue deployments. Deploy jobs are serialized with the `deploy-homelab` concurrency group.
 
 ## Conventions
 
