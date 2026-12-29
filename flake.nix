@@ -1,61 +1,70 @@
 {
+  description = "Homelab infrastructure and OpenWrt images";
+
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    utils.url = "github:numtide/flake-utils";
-    deploy-rs.url = "github:serokell/deploy-rs";
+    deploy-rs = {
+      url = "github:serokell/deploy-rs";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     openwrt-imagebuilder.url = "github:astro/nix-openwrt-imagebuilder";
   };
+
   outputs =
     {
       self,
       nixpkgs,
-      flake-utils,
       deploy-rs,
       openwrt-imagebuilder,
       ...
     }:
-    flake-utils.lib.eachDefaultSystem (
-      system:
-      let
-        pkgs = nixpkgs.legacyPackages.${system};
-      in
-      {
-        # Build packages or images
-        packages = {
+    let
+      systems = [
+        "aarch64-darwin"
+        "x86_64-linux"
+      ];
+
+      forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+    in
+    {
+      # Build packages or images
+      packages = forEachSystem (
+        pkgs:
+        nixpkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
           openwrt = pkgs.callPackage ./img/linksys-mx2000 {
             inherit openwrt-imagebuilder;
           };
-        };
+        }
+      );
 
-        # Devshell for dev machines (e.g., macbook) AND actual homelab nodes
-        devShells.default = pkgs.mkShell {
-          buildInputs = with pkgs; [
+      # Dev shell for dev machines (e.g., macbook) AND actual homelab nodes
+      devShells = forEachSystem (pkgs: {
+        default = pkgs.mkShell {
+          packages = with pkgs; [
+            cocogitto
+            deadnix
             pkgs.deploy-rs
+            git
             just
-            just-lsp
             just-formatter
-            statix
+            just-lsp
+            nh
+            nix-output-monitor
+            nix-tree
             nixfmt-tree
+            statix
           ];
         };
+      });
 
-        # Checks to run during deployment
-        checks = {
-          statix-lint = pkgs.runCommand "statix-lint" { buildInputs = [ pkgs.statix ]; } ''
-            statix check ${self}
-            touch $out
-          '';
-        }
-        // deploy-rs.lib.${system}.deployChecks self.deploy;
+      # Checks to run during deployment
+      checks = forEachSystem (
+        pkgs: deploy-rs.lib.${pkgs.stdenv.hostPlatform.system}.deployChecks self.deploy
+      );
 
-        # Formatting
-        formatter = pkgs.writeShellApplication {
-          name = "format";
-          runtimeInputs = [ pkgs.nixfmt-tree ];
-          text = "treefmt --walk git";
-        };
-      }
-    )
+      # Formatting
+      formatter = forEachSystem (pkgs: pkgs.nixfmt-tree);
+    }
     // {
       # Define homelab host "configs" here
       # nixosConfigurations = {};
