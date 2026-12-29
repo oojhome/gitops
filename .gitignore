@@ -14,6 +14,7 @@ Icon?
 /.nix-gcroots
 /nix-support
 /nix-store
+/.pre-commit-config.yaml
 
 
 # editor and ide

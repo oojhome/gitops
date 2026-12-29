@@ -12,13 +12,7 @@ permissions:
 
 jobs:
   checks:
-    strategy:
-      fail-fast: false
-      matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
@@ -29,7 +23,7 @@ jobs:
             experimental-features = nix-command flakes
 
       - name: Evaluate flake
-        run: nix flake check --no-build
+        run: nix flake check
 
       - name: Lint
         run: nix develop . --command just lint

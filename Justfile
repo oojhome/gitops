@@ -15,18 +15,24 @@ lint:
 
 # Validate flake syntax, inputs, and outputs
 check:
-    nix flake check --no-build
+    nix flake check
 
 # Run all verification checks
 test: check lint
 
+# Switch the current host to a flake host configuration
+switch host:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ ! -f "hosts/$1/hardware-configuration.nix" ] && [ -f /etc/nixos/hardware-configuration.nix ]; then
+      cp /etc/nixos/hardware-configuration.nix "hosts/$1/hardware-configuration.nix"
+      git add "hosts/$1/hardware-configuration.nix"
+    fi
+    exec nh os switch ".#$1"
+
 # Check commit messages follow Conventional Commits
 commits range="origin/main..HEAD":
     cog check --ignore-merge-commits --ignore-fixup-commits {{range}}
-
-# Enable the local conventional-commit hook
-hooks:
-    git config core.hooksPath .githooks
 
 # Update flake.lock dependencies
 update:

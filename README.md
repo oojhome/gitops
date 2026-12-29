@@ -6,10 +6,10 @@ The previous homelab configuration is preserved on the `archive` branch.
 
 ## Layout
 
-- `.githooks/` — optional local git hooks
 - `.github/workflows/` — CI checks
+- `hosts/homelab/` — NixOS configuration for the homelab host
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
-- `flake.nix` — packages, dev shell, checks, formatter
+- `flake.nix` — NixOS hosts, packages, dev shell, checks, formatter
 - `Justfile` — common tasks
 
 ## Commands
@@ -24,7 +24,7 @@ Run inside the dev shell (`nix develop`):
 | `just check` | Validate flake syntax/inputs/outputs |
 | `just test` | Run `check` + `lint` |
 | `just commits` | Check commit messages follow Conventional Commits |
-| `just hooks` | Enable the local conventional-commit hook |
+| `just switch <host>` | Switch the current machine to a host (`homelab`) |
 | `just update` | Update `flake.lock` |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
@@ -47,15 +47,20 @@ Run inside the dev shell (`nix develop`):
    exit
    ```
 
-3. Enter the dev shell and enable hooks:
+3. Enter the dev shell (this installs the git hooks):
 
    ```sh
    cd ~/homelab
    nix develop
-   just hooks
    ```
 
-4. Build a package:
+4. Switch the host (on first run, `just switch` copies `/etc/nixos/hardware-configuration.nix` into `hosts/homelab/`):
+
+   ```sh
+   just switch homelab
+   ```
+
+5. Build the OpenWrt image:
 
    ```sh
    just build openwrt
@@ -71,4 +76,4 @@ fix: correct image profile
 docs: describe bootstrap steps
 ```
 
-CI checks the commits in each pull request and `main` push. Enable the local hook once per clone with `just hooks`; run `just commits` to check a range manually (defaults to `origin/main..HEAD`).
+CI checks the commits in each pull request and `main` push. Entering the dev shell installs the git hooks via Nix (`nixfmt`, `statix`, `deadnix`, and the commit-message check). Run `just commits` to check a range manually (defaults to `origin/main..HEAD`).
