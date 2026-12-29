@@ -1,26 +1,41 @@
+set positional-arguments
+
+# Show available recipes
 default:
     @just --list
 
-# Format
+# Format all Nix files in the repository
 format:
-    @echo "--- Formatting... ---"
-    nix fmt
-    @echo "--- Formatting complete! ---"
+    treefmt --walk git
 
+# Run static analysis and linting
+lint:
+    statix check
+    deadnix --fail .
+
+# Validate flake syntax, inputs, and outputs
 check:
-    @echo "--- Running flake checks... ---"
-    nix flake check
-    @echo "--- Flake checks complete! ---"
+    nix flake check --no-build
 
-test: format check
-    @echo "--- All tests passed! ---"
+# Run all verification checks
+test: check lint
 
+# Check commit messages follow Conventional Commits
+commits range="origin/main..HEAD":
+    cog check --ignore-merge-commits --ignore-fixup-commits {{range}}
+
+# Enable the local conventional-commit hook
+hooks:
+    git config core.hooksPath .githooks
+
+# Update flake.lock dependencies
 update:
-    @echo "Updating flake inputs..."
     nix flake update
-    @echo "--- Flake inputs updated! ---"
 
+# Build a package (e.g. just build openwrt)
 build target:
-    @echo "--- Building {{target}}... ---"
     nix build .#{{target}}
-    @echo "--- Built {{target}}! --- "
+
+# Clean old Nix generations and garbage
+clean:
+    nh clean all
