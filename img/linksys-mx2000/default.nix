@@ -3,10 +3,6 @@
   openwrt-imagebuilder,
 }:
 
-let
-  # Consider using this later for custom configs
-  # customFiles = ./files;
-in
 openwrt-imagebuilder.lib.build {
   inherit pkgs;
 
