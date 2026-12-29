@@ -13,7 +13,12 @@
 
   system.stateVersion = "26.11";
 
-  networking.hostName = "homelab";
+  networking = {
+    hostName = "homelab";
+    # The WSL/Hyper-V kernel may lack xt_pkttype, which the iptables firewall
+    # backend uses unconditionally. Use the native nftables firewall instead.
+    nftables.enable = true;
+  };
 
   boot = {
     loader = {
