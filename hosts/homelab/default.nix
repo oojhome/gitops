@@ -8,8 +8,7 @@
 {
   imports = [
     dotfiles.nixosModules.common
-  ]
-  ++ lib.optional (builtins.pathExists ./hardware-configuration.nix) ./hardware-configuration.nix;
+  ];
 
   system.stateVersion = "26.11";
 

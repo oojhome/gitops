@@ -16,8 +16,9 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 
 ## Current state
 
-- `hosts/homelab` is a minimal NixOS host based on the `dotfiles` flake's `nixosModules.common` and `homeManagerModules.default`. It creates user `ooj` with `initialPassword = "password"`, enables SSH, nix-ld, containers, and home-manager CLI config.
-- `just switch homelab` copies `/etc/nixos/hardware-configuration.nix` into `hosts/homelab/` on first run and then runs `nh os switch .#homelab`.
+- `hosts/homelab` is the bare-metal NixOS host based on the `dotfiles` flake's `nixosModules.common` and `homeManagerModules.default`. It creates user `ooj` with `initialPassword = "password"`, enables SSH, nix-ld, containers, and home-manager CLI config.
+- `hosts/homelab-wsl` imports `hosts/homelab` and the NixOS-WSL module for the current WSL phase. Never switch the WSL machine to plain `homelab` — that removes `/etc/wsl.conf`, systemd-in-WSL, WSL networking, and breaks the distro. Use `just switch homelab-wsl` until bare metal.
+- `just switch <host>` copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` on first run and then runs `nh os switch .#<host>`.
 - `img/linksys-mx2000` is an OpenWrt image build. Its package evaluation currently fails on Linux due to an IFD issue in `nix-openwrt-imagebuilder`; `just check` and CI skip evaluating that package for now. `just build openwrt` is still present.
 - `deploy-rs` is wired as a flake input and `checks` include `deployChecks`, but `deploy.nodes` is still empty.
 - `.github/workflows/checks.yml` runs lint/format checks and commit-message checks on Linux; it does not yet build images or deploy.

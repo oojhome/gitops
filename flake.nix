@@ -20,6 +20,11 @@
     };
 
     openwrt-imagebuilder.url = "github:astro/nix-openwrt-imagebuilder";
+
+    wsl = {
+      url = "github:nix-community/NixOS-WSL/main";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -30,6 +35,7 @@
       dotfiles,
       git-hooks,
       openwrt-imagebuilder,
+      wsl,
       ...
     }:
     let
@@ -67,7 +73,21 @@
         modules = [
           dotfiles.inputs.home-manager.nixosModules.home-manager
           ./hosts/homelab
-        ];
+        ]
+        ++ nixpkgs.lib.optional (builtins.pathExists ./hosts/homelab/hardware-configuration.nix) ./hosts/homelab/hardware-configuration.nix;
+      };
+
+      nixosConfigurations.homelab-wsl = nixpkgs.lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = inputs // {
+          inherit username;
+        };
+        modules = [
+          wsl.nixosModules.default
+          dotfiles.inputs.home-manager.nixosModules.home-manager
+          ./hosts/homelab-wsl
+        ]
+        ++ nixpkgs.lib.optional (builtins.pathExists ./hosts/homelab-wsl/hardware-configuration.nix) ./hosts/homelab-wsl/hardware-configuration.nix;
       };
 
       # Build packages or images

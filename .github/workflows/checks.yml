@@ -25,6 +25,9 @@ jobs:
       - name: Evaluate homelab configuration
         run: nix eval .#nixosConfigurations.homelab.config.system.build.toplevel.drvPath
 
+      - name: Evaluate homelab WSL configuration
+        run: nix eval .#nixosConfigurations.homelab-wsl.config.system.build.toplevel.drvPath
+
       - name: Evaluate dev shell
         run: nix eval .#devShells.x86_64-linux.default.drvPath
 
