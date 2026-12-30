@@ -9,16 +9,12 @@
 
   services.openssh = {
     enable = true;
-    settings.PermitRootLogin = "prohibit-password";
-    hostKeys = [
-      {
-        type = "ed25519";
-        path = "/var/lib/ssh/ssh_host_ed25519_key";
-      }
-    ];
+    openFirewall = true;
+    settings = {
+      PermitRootLogin = "prohibit-password";
+      PasswordAuthentication = false;
+    };
   };
-
-  systemd.services.sshd-keygen.after = [ "var.mount" ];
 
   users.users.root.openssh.authorizedKeys.keys = [ adminKey ];
 

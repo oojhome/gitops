@@ -60,7 +60,7 @@ kubeconfig:
     bootstrap_node="$(nix eval --impure --raw --expr '
       let
         inventory = import ./guests/inventory.nix;
-        name = builtins.head (builtins.filter (n: inventory.nodes.${n}.bootstrap) (builtins.attrNames inventory.nodes));
+        name = builtins.head (builtins.filter (n: inventory.nodes.${n}.bootstrap or false) (builtins.attrNames inventory.nodes));
       in
       "${name} ${inventory.nodes.${name}.ip}"
     ')"
@@ -68,7 +68,7 @@ kubeconfig:
     mkdir -p "$HOME/.kube"
     tmp="$(mktemp)"
     trap 'rm -f "$tmp"' EXIT
-    # MicroVM guest host keys live on the disposable /var volume; skip TOFU for local bridge guests.
+    # VM host keys live on their disks; skip TOFU for local bridge guests.
     ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR "root@${host}" cat /etc/rancher/k3s/k3s.yaml > "$tmp"
     sed "s#https://127.0.0.1:6443#https://${ip}:6443#" "$tmp" > "$HOME/.kube/homelab.yaml"
     chmod 600 "$HOME/.kube/homelab.yaml"
@@ -93,7 +93,7 @@ bootstrap:
     fi
     just switch homelab-wsl
     echo "Waiting for nodes, Flux bootstrap, and hello..."
-    node_count="$(nix eval --impure --raw --expr 'builtins.toString (builtins.length (builtins.attrNames (import ./guests/inventory.nix).nodes))')"
+    node_count="$(nix eval --impure --raw --expr 'let nodes = (import ./guests/inventory.nix).nodes; in builtins.toString (builtins.length (builtins.filter (n: nodes.${n} ? bootstrap) (builtins.attrNames nodes)))')"
     nodes_ready=false
     for _ in $(seq 1 120); do
       if just kubeconfig >/dev/null 2>&1 &&
@@ -132,7 +132,7 @@ bootstrap:
 
 # Update flake.lock dependencies other than the pinned k8s bootstrap snapshot
 update:
-    nix flake update nixpkgs deploy-rs dotfiles git-hooks microvm openwrt-imagebuilder sops-nix wsl
+    nix flake update nixpkgs deploy-rs dotfiles git-hooks openwrt-imagebuilder sops-nix wsl
 
 # Refresh the k8s bootstrap manifest snapshot in flake.lock
 update-k8s:
