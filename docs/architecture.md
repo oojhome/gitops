@@ -13,11 +13,11 @@
 
 | Repo | Purpose |
 | --- | --- |
-| `oojhome/gitops` | NixOS hosts/guests, microvm.nix, disko disk configs, deploy-rs, image outputs, secret files, runner config (this repo) |
+| `oojhome/gitops` | NixOS hosts/guests, microvm.nix, disko disk configs, deploy-rs, image outputs, secret files (this repo) |
 | `oojhome/k8s` | Flux CD cluster manifests, Helm releases, SOPS-encrypted secrets |
 | `oojhome/containers` | Source for custom OCI images (Nix/dockerTools/nix2container or Dockerfiles); images are published to GHCR/Zot, not stored in git |
 | `oojhome/iac` | OpenTofu/Terraform for GitHub org rulesets/settings, Cloudflare DNS, external resources |
-| `oojhome/docs` | MkDocs Material site: architecture, runbooks, disaster recovery, service catalog |
+| `oojhome/docs` | Zensical documentation site: getting started, bootstrapping, runbooks, architecture |
 | `oojhome/.github` | Org profile, community health files, reusable workflows |
 
 `dotfiles` stays personal (`ujaandas/dotfiles`).
@@ -46,6 +46,18 @@ Use microvm.nix (`github:microvm-nix/microvm.nix`, main branch pinned in `flake.
 - Store disk defaults to O_DIRECT on supported VMMs; faster erofs/bubblewrap store disk builds; dedupe no longer default.
 - Booted runners are gc-rooted; runner args forwarded; volume images use `truncate`.
 - Older 0.5.0 changes: multi-queue tap, KSM default, QEMU TCG, `microvm.deploy.rebuild`, microvm user no longer in `disk` group.
+
+## Application deployment model
+
+Scheduled applications run on k3s as OCI containers:
+
+- `oojhome/containers` builds and pushes OCI images (referenced by digest).
+- `oojhome/k8s` holds Kubernetes manifests and Flux resources; merging to `main` lets Flux reconcile.
+- `oojhome/gitops` owns only cluster/VM infrastructure and cluster credentials, not per-app VMs for normal workloads.
+
+NixOS `containers.<name>` (systemd-nspawn) is **not** used for cluster workloads: it is tied to one host's NixOS config, and k3s cannot schedule or replicate it across nodes. It is only an option for simple single-host services.
+
+HA expectations: stateless apps use replicated Deployments (2+ replicas) with topology spread/anti-affinity. Stateful apps need shared storage and backups; k3s local-path volumes are single-node only. Start with local-path for single-replica services; add shared storage (NFS/Longhorn) before calling stateful apps HA. Three microVMs on one physical host provide lab-level HA, not physical-host-failure HA. Pets (media/game/mesh/NAS) remain dedicated microVMs or host services.
 
 ## Deployments and CI/CD
 
@@ -87,4 +99,4 @@ Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
 - Bootstrap Flux on the k3s cluster and add the `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
-- `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, and `iac` are public. Protected-branch rules exist for all three; `gitops` requires `checks` and `commits` status checks.
+- `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, `iac`, `docs`, and `k8s` are public. Protected-branch rules exist for all five; `gitops` requires `checks` and `commits` status checks.
