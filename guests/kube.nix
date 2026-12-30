@@ -14,7 +14,6 @@ in
         type = "tap";
         id = "vm-${config.networking.hostName}";
         inherit (node) mac;
-        tap.vhost = true;
       }
     ];
 
