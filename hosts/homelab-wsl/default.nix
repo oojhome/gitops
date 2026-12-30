@@ -8,6 +8,8 @@
     ../../modules/microvm-host.nix
   ];
 
+  networking.nat.externalInterface = "eth0";
+
   wsl = {
     enable = true;
     defaultUser = username;
