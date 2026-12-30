@@ -85,7 +85,7 @@ Images:
 
 Preferred approach: `sops-nix` for NixOS + SOPS/age for Flux/Kubernetes, one toolchain and one admin workflow. `agenix` has nicer per-secret DX but is NixOS-only; keeping both agenix (host) and SOPS (K8s) is also acceptable. CI never decrypts secrets. Use separate recipients/keys for hosts and cluster.
 
-Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed25519 key plus the admin user's SSH key (`.sops.yaml`). sops-nix decrypts on the host via `sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ]`; no dedicated `/var/lib/sops-nix` key is generated. The host SSH key is a bootstrap identity and must be backed up/provisioned out-of-band, never baked into CI-built images.
+Host secrets live in `secrets/homelab.yaml` and are encrypted using SOPS's native SSH-key age support to the raw host and admin `ssh-ed25519` public keys (`.sops.yaml`). sops-nix decrypts on the host via `sops.age.sshKeyFile = "/etc/ssh/ssh_host_ed25519_key"`; no key conversion and no dedicated `/var/lib/sops-nix` key is used. The host SSH key is a bootstrap identity and must be backed up/provisioned out-of-band, never baked into CI-built images.
 
 ## Registry and build cache
 
