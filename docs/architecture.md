@@ -68,7 +68,7 @@ Two loops:
 1. **NixOS / VM loop**
    - PRs run on GitHub-hosted runners: lint, format, evaluate flake outputs, conventional commits.
    - Do **not** run a self-hosted GitHub Actions runner while the repo is public: fork/PR workflows (even after approval) could target the host, and labels are not a security boundary. All GitHub workflows stay on GitHub-hosted runners.
-   - On bare metal, deployment is a host-side pull loop (`system.autoUpgrade` or a systemd timer): resolve `main` to a commit SHA, build/switch that exact revision, log the SHA, serialize with a lock, and do not reboot automatically. During the WSL phase, use guarded manual `just switch homelab-wsl` for bootstrap/recovery.
+   - On bare metal, deployment is a host-side pull loop (`system.autoUpgrade` or a systemd timer): resolve `main` to a commit SHA, build/switch that exact revision, log the SHA, serialize with a lock, and do not reboot automatically. During the WSL phase, use guarded manual `just bootstrap` / `just switch homelab-wsl` for bootstrap/recovery.
    - MicroVM guests (`kube-1`, `kube-2`, `kube-3`) are defined as `nixosConfigurations` and deployed via deploy-rs with magic rollback enabled. Host updates preserve previous generations; a controller inside the host cannot rescue a dead host, so recovery relies on previous boot generations, console access, and images.
 2. **Kubernetes loop**
    - Flux CD in the k3s cluster watches `oojhome/k8s`.
@@ -85,7 +85,7 @@ Images:
 
 Preferred approach: `sops-nix` for NixOS + SOPS/age for Flux/Kubernetes, one toolchain and one admin workflow. `agenix` has nicer per-secret DX but is NixOS-only; keeping both agenix (host) and SOPS (K8s) is also acceptable. CI never decrypts secrets. Use separate recipients/keys for hosts and cluster.
 
-Host secrets live in `secrets/homelab.yaml` and are encrypted using SOPS's native SSH-key age support to the raw host and admin `ssh-ed25519` public keys (`.sops.yaml`). sops-nix decrypts on the host via `sops.age.sshKeyFile = "/etc/ssh/ssh_host_ed25519_key"`; no key conversion and no dedicated `/var/lib/sops-nix` key is used. The host SSH key is a bootstrap identity and must be backed up/provisioned out-of-band, never baked into CI-built images.
+Host secrets live in `secrets/homelab.yaml` and are encrypted using SOPS's native SSH-key age support to the raw host and admin `ssh-ed25519` public keys (`.sops.yaml`). `modules/secrets.nix` derives the host key path from `config.services.openssh.hostKeys` and sets `sops.age.sshKeyFile`; no key conversion and no dedicated `/var/lib/sops-nix` key is used. The admin key decrypts and rekeys secrets and must be backed up offline; a fresh host enrolls its new host public key with `sops updatekeys`. Host private keys are never baked into CI-built images.
 
 ## Registry and build cache
 
@@ -97,8 +97,8 @@ Host secrets live in `secrets/homelab.yaml` and are encrypted using SOPS's nativ
 
 - OpenWrt package evaluation fails on Linux due to IFD in `nix-openwrt-imagebuilder`; skipped in `just check` and CI until fixed.
 - `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
-- Add host SSH/age identity backup and provisioning procedure (sops-nix scaffold is in place).
+- Host SSH key backup and fresh-host enrollment procedure is documented in `docs/secrets-and-backups.md`; future hardware can add TPM2/offline recovery.
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
-- Add ops controller VM, NAS/media/game/mesh VMs; Flux bootstrap is currently a one-time manual `kubectl apply` (flux-system manifests live in `oojhome/k8s`, and hello is running).
+- Add ops controller VM, NAS/media/game/mesh VMs. Flux bootstrap is automatic: `kube-1` applies the flake-pinned `k8s` bootstrap manifests on boot, Flux reconciles `clusters/homelab/apps`, and host bootstrap owns `flux-system`.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
 - `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, `iac`, `docs`, `k8s`, and `containers` are public. Protected-branch rules are declared for all six; `gitops` requires `checks` and `commits` status checks. Applying the newer iaC additions still requires an `admin:org` token.
