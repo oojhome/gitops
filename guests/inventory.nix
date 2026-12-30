@@ -33,12 +33,5 @@
       diskSize = 8192;
       bootstrap = false;
     };
-    ops = {
-      ip = "10.0.0.21";
-      mac = "02:00:00:00:00:21";
-      vcpu = 1;
-      mem = 1024;
-      diskSize = 8192;
-    };
   };
 }

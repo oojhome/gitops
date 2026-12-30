@@ -27,7 +27,6 @@
 Start with the `homelab` physical host (hypervisor) and small full QEMU VMs for k3s:
 
 - `kube-1`, `kube-2`, `kube-3`: full QEMU VMs running k3s server nodes with embedded etcd, combined control-plane/worker
-- `ops`: full QEMU VM for pull-based deployment control (deploy-rs for the other VMs), monitoring, backups, local registry/cache
 - `nas` (later): ZFS/Samba/NFS; consider host ZFS instead given weak hardware
 - `media` (later): Jellyfin + *arr; iGPU passthrough decision needed
 - `game` (later): Minecraft; persistent world volume
@@ -36,7 +35,7 @@ Start with the `homelab` physical host (hypervisor) and small full QEMU VMs for 
 
 Three VMs on one host is a Kubernetes HA *lab* (etcd quorum, drains, upgrades), not true HA against physical host failure. Stateless apps can be replicated; stateful pets get one instance plus backups unless a specific HA setup is worth it.
 
-The current host is `homelab-wsl` (NixOS-WSL) and it hosts full VMs `kube-1/2/3` and `ops`; the `homelab` bare-metal configuration is kept for when the physical host exists.
+The current host is `homelab-wsl` (NixOS-WSL) and it hosts VMs `kube-1/2/3`; the `homelab` bare-metal configuration is kept for when the physical host exists.
 
 ## Virtualization
 
@@ -62,7 +61,7 @@ Two loops:
    - PRs run on GitHub-hosted runners: lint, format, evaluate flake outputs, conventional commits.
    - Do **not** run a self-hosted GitHub Actions runner while the repo is public: fork/PR workflows (even after approval) could target the host, and labels are not a security boundary. All GitHub workflows stay on GitHub-hosted runners.
    - On bare metal, deployment is a host-side pull loop (`system.autoUpgrade` or a systemd timer): resolve `main` to a commit SHA, build/switch that exact revision, log the SHA, serialize with a lock, and do not reboot automatically. During the WSL phase, use guarded manual `just bootstrap` / `just switch homelab-wsl` for bootstrap/recovery.
-   - Full VM guests (`kube-1`, `kube-2`, `kube-3`, `ops`) are defined as `nixosConfigurations` and deployed via deploy-rs with magic rollback enabled. Host updates preserve previous generations; a controller inside the host cannot rescue a dead host, so recovery relies on previous boot generations, console access, and images.
+   - Full VM guests (`kube-1`, `kube-2`, `kube-3`) are defined as `nixosConfigurations` and deployed via deploy-rs with magic rollback enabled. Host updates preserve previous generations; a controller inside the host cannot rescue a dead host, so recovery relies on previous boot generations, console access, and images.
 2. **Kubernetes loop**
    - Flux CD in the k3s cluster watches `oojhome/k8s`.
    - Images built by `oojhome/containers` Actions are referenced by digest; Renovate/manual PR updates.
@@ -92,6 +91,6 @@ Secrets live in `secrets/homelab.yaml` and use SOPS's native SSH-key age support
 - `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
 - Host SSH key backup and fresh-host enrollment procedure is documented in `docs/secrets-and-backups.md`; future hardware can add TPM2/offline recovery.
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
-- Add ops controller VM, NAS/media/game/mesh VMs. Flux bootstrap is automatic: `kube-1` applies the flake-pinned `k8s` bootstrap manifests on boot, Flux reconciles `clusters/homelab/apps`, and host bootstrap owns `flux-system`.
+- Add NAS/media/game/mesh VMs. Flux bootstrap is automatic: `kube-1` applies the flake-pinned `k8s` bootstrap manifests on boot, Flux reconciles `clusters/homelab/apps`, and host bootstrap owns `flux-system`.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
 - `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, `iac`, `docs`, `k8s`, and `containers` are public. Protected-branch rules are declared for all six; `gitops` requires `checks` and `commits` status checks. Applying the newer iaC additions still requires an `admin:org` token.
