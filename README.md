@@ -99,7 +99,7 @@ Run inside the dev shell (`nix develop`):
 
 There is no self-hosted GitHub Actions runner. All workflows use GitHub-hosted runners; a self-hosted runner on this public repository would expose the homelab host to untrusted workflow code.
 
-The current `homelab-wsl` host runs the three k3s microVMs. NixOS changes are applied manually with `just switch homelab-wsl` (warning + confirmation; bootstrap/recovery only). `just bootstrap` wraps that switch and waits for the cluster to come up.
+The current `homelab-wsl` host runs the three k3s microVMs. NixOS changes are applied manually with `just switch homelab-wsl` (warning + confirmation; bootstrap/recovery only). `just bootstrap` wraps that switch and waits for the cluster to come up. Changed microVMs are restarted automatically by the host switch (`restartIfChanged = true`), then k3s, Flux bootstrap, and apps come back on their own.
 
 Kubernetes apps are GitOps: images are built by `oojhome/containers` and pushed to GHCR, manifests live in `oojhome/k8s`, and Flux reconciles `clusters/homelab/apps` on `main`. Flux bootstrap is automatic: `kube-1` applies the Flux manifests pinned by the `k8s` flake input on every boot, waits for the Flux CRDs, and then applies the sync objects. Flux does not manage `flux-system`, so there is only one owner. To upgrade Flux, update `gotk-components.yaml` in `k8s`, merge it, run `just update-k8s`, and switch the host. See `oojhome/k8s/README.md`.
 

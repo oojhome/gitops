@@ -14,6 +14,8 @@ in
 
   microvm.vms = lib.genAttrs (lib.attrNames nodes) (_: {
     flake = self;
+    # flake-based VMs default to false; restart changed guests on host switch.
+    restartIfChanged = true;
   });
 
   networking = {
