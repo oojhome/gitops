@@ -11,6 +11,24 @@ let
   stateDir = "/var/lib/vms";
   qemu = lib.getExe' pkgs.qemu_kvm "qemu-system-x86_64";
   ovmf = pkgs.OVMFFull;
+
+  prepareDisk = pkgs.writeShellApplication {
+    name = "vm-prepare-disk";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = builtins.readFile ./vm-host/prepare-disk.sh;
+  };
+
+  tapUp = pkgs.writeShellApplication {
+    name = "vm-tap-up";
+    runtimeInputs = [ pkgs.iproute2 ];
+    text = builtins.readFile ./vm-host/tap-up.sh;
+  };
+
+  tapDown = pkgs.writeShellApplication {
+    name = "vm-tap-down";
+    runtimeInputs = [ pkgs.iproute2 ];
+    text = builtins.readFile ./vm-host/tap-down.sh;
+  };
 in
 {
   users.groups.kvm = { };
@@ -44,16 +62,15 @@ in
           in
           [
             {
-              name = "fullvm-${name}";
+              name = "vm-${name}";
               value = {
-                description = "Full VM '${name}'";
+                description = "VM '${name}'";
                 wantedBy = [ "multi-user.target" ];
                 after = [
-                  "fullvm-tap-${name}.service"
+                  "vm-tap-${name}.service"
                   "systemd-networkd.service"
                 ];
-                requires = [ "fullvm-tap-${name}.service" ];
-                # deploy-rs owns guest updates; host switches must not reboot the VM.
+                requires = [ "vm-tap-${name}.service" ];
                 restartIfChanged = false;
                 serviceConfig = {
                   Type = "simple";
@@ -63,54 +80,51 @@ in
                   RestartSec = "5s";
                   StateDirectory = "vms/${name}";
                   StateDirectoryMode = "0750";
+                  ExecStartPre = "${lib.getExe prepareDisk} ${image} ${vmDir} ${ovmf.variables}";
+                  ExecStart = lib.concatStringsSep " " [
+                    qemu
+                    "-name"
+                    name
+                    "-machine"
+                    "q35,accel=kvm"
+                    "-cpu"
+                    "host"
+                    "-smp"
+                    (toString vm.vcpu)
+                    "-m"
+                    "${toString vm.mem}M"
+                    "-drive"
+                    "if=pflash,format=raw,readonly=on,file=${ovmf.firmware}"
+                    "-drive"
+                    "if=pflash,format=raw,file=${vmDir}/efi-vars.fd"
+                    "-drive"
+                    "file=${vmDir}/disk.qcow2,format=qcow2,if=virtio,discard=unmap"
+                    "-device"
+                    "virtio-rng-pci"
+                    "-device"
+                    "virtio-net-pci,netdev=net0,mac=${vm.mac}"
+                    "-netdev"
+                    "tap,id=net0,ifname=${tap},script=no,downscript=no"
+                    "-nographic"
+                  ];
                 };
-                preStart = ''
-                  if [ ! -e ${vmDir}/disk.qcow2 ]; then
-                    ${pkgs.coreutils}/bin/cp --reflink=auto --sparse=always ${image} ${vmDir}/disk.qcow2
-                    ${pkgs.coreutils}/bin/chmod u+w ${vmDir}/disk.qcow2
-                  fi
-                  if [ ! -e ${vmDir}/efi-vars.fd ]; then
-                    ${pkgs.coreutils}/bin/install -m 0600 ${ovmf.variables} ${vmDir}/efi-vars.fd
-                  fi
-                '';
-                script = ''
-                  exec ${qemu} \
-                    -name ${name} \
-                    -machine q35,accel=kvm \
-                    -cpu host \
-                    -smp ${toString vm.vcpu} \
-                    -m ${toString vm.mem}M \
-                    -drive if=pflash,format=raw,readonly=on,file=${ovmf.firmware} \
-                    -drive if=pflash,format=raw,file=${vmDir}/efi-vars.fd \
-                    -drive file=${vmDir}/disk.qcow2,format=qcow2,if=virtio,discard=unmap \
-                    -device virtio-rng-pci \
-                    -device virtio-net-pci,netdev=net0,mac=${vm.mac} \
-                    -netdev tap,id=net0,ifname=${tap},script=no,downscript=no \
-                    -nographic
-                '';
               };
             }
 
             {
-              name = "fullvm-tap-${name}";
+              name = "vm-tap-${name}";
               value = {
-                description = "Tap interface for full VM '${name}'";
+                description = "Tap interface for VM '${name}'";
                 wantedBy = [ "multi-user.target" ];
-                before = [ "fullvm-${name}.service" ];
-                partOf = [ "fullvm-${name}.service" ];
+                before = [ "vm-${name}.service" ];
+                partOf = [ "vm-${name}.service" ];
                 after = [ "systemd-networkd.service" ];
                 serviceConfig = {
                   Type = "oneshot";
                   RemainAfterExit = true;
+                  ExecStart = "${lib.getExe tapUp} ${tap} vms";
+                  ExecStop = "${lib.getExe tapDown} ${tap}";
                 };
-                script = ''
-                  ${pkgs.iproute2}/bin/ip link del ${tap} 2>/dev/null || true
-                  ${pkgs.iproute2}/bin/ip tuntap add dev ${tap} mode tap user vms
-                  ${pkgs.iproute2}/bin/ip link set ${tap} up
-                '';
-                preStop = ''
-                  ${pkgs.iproute2}/bin/ip link del ${tap} 2>/dev/null || true
-                '';
               };
             }
           ]

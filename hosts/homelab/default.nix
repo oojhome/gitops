@@ -1,7 +1,7 @@
 {
   imports = [
     ../base.nix
-    ../../modules/fullvm-host.nix
+    ../../modules/vm-host.nix
   ];
 
   networking.nftables.enable = true;

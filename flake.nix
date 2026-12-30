@@ -122,7 +122,7 @@
             "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
             "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
             ./guests/base.nix
-            ./guests/fullvm.nix
+            ./guests/vm.nix
             ./modules/secrets.nix
             ./guests/k3s.nix
             ./guests/k3s-bootstrap.nix
@@ -141,7 +141,7 @@
             "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
             "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
             ./guests/base.nix
-            ./guests/fullvm.nix
+            ./guests/vm.nix
             ./modules/secrets.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-2"; }
@@ -159,7 +159,7 @@
             "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
             "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
             ./guests/base.nix
-            ./guests/fullvm.nix
+            ./guests/vm.nix
             ./modules/secrets.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-3"; }
@@ -195,6 +195,7 @@
             nix-tree
             nixfmt-tree
             openssh
+            shellcheck
             sops
             statix
           ])
@@ -212,7 +213,7 @@
       formatter.${system} = pkgs.nixfmt-tree;
     }
     // {
-      # Full VM deployments managed by deploy-rs
+      # VM deployments managed by deploy-rs
       deploy = {
         nodes = {
           kube-1 = {
