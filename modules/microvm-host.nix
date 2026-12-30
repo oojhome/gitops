@@ -1,6 +1,5 @@
 {
   lib,
-  pkgs,
   self,
   ...
 }:
@@ -31,41 +30,7 @@ in
         lib.concatMap (name: [
           {
             name = "microvm@${name}";
-            value = {
-              after = [ "stage-k3s-token.service" ];
-            }
-            // lib.optionalAttrs (name == "kube-2") {
-              serviceConfig.ExecStartPre = [
-                (lib.escapeShellArgs [
-                  "${pkgs.curl}/bin/curl"
-                  "-ksf"
-                  "--retry"
-                  "120"
-                  "--retry-delay"
-                  "2"
-                  "--retry-connrefused"
-                  "--max-time"
-                  "5"
-                  "https://10.0.0.11:6443/cacerts"
-                ])
-              ];
-            }
-            // lib.optionalAttrs (name == "kube-3") {
-              serviceConfig.ExecStartPre = [
-                (lib.escapeShellArgs [
-                  "${pkgs.curl}/bin/curl"
-                  "-ksf"
-                  "--retry"
-                  "120"
-                  "--retry-delay"
-                  "2"
-                  "--retry-connrefused"
-                  "--max-time"
-                  "5"
-                  "https://10.0.0.12:6443/cacerts"
-                ])
-              ];
-            };
+            value.after = [ "stage-k3s-token.service" ];
           }
           {
             name = "microvm-virtiofsd@${name}";
