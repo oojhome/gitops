@@ -10,7 +10,7 @@ in
     role = "server";
     clusterInit = name == bootstrap;
     serverAddr = lib.mkIf (name != bootstrap) "https://${nodes.${bootstrap}.ip}:6443";
-    tokenFile = "/run/host-secrets/k3s_cluster_token";
+    tokenFile = "/run/k3s-token/token";
     nodeIP = nodes.${name}.ip;
   };
 }
