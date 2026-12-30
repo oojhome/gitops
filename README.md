@@ -7,8 +7,8 @@ The previous homelab configuration is preserved on the `archive` branch.
 ## Layout
 
 - `.github/workflows/` — CI checks
-- `hosts/homelab/` — NixOS configuration for the bare-metal homelab host
-- `hosts/homelab-wsl/` — NixOS-WSL configuration for running the homelab in WSL until bare metal
+- `hosts/homelab/` — NixOS configuration for the future bare-metal homelab host
+- `hosts/homelab-wsl/` — NixOS-WSL configuration; currently hosts the `kube-1/2/3` microVMs
 - `guests/` — microVM guest definitions (`kube-1`, `kube-2`, `kube-3`)
 - `modules/` — shared NixOS modules (`secrets.nix`, `microvm-host.nix`)
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
@@ -76,7 +76,7 @@ Run inside the dev shell (`nix develop`):
 
 There is no self-hosted GitHub Actions runner. All workflows use GitHub-hosted runners; a self-hosted runner on this public repository would expose the homelab host to untrusted workflow code.
 
-Merging a PR to `main` does not deploy yet. During the WSL phase, apply changes manually with `just switch homelab-wsl`; the recipe prints a warning and requires typing `yes`. This bypasses the normal review path, so use it only for bootstrap or recovery.
+The current `homelab-wsl` host runs the three k3s microVMs. NixOS changes are applied manually with `just switch homelab-wsl` (warning + confirmation; bootstrap/recovery only). Kubernetes apps are GitOps: images are built by `oojhome/containers` and pushed to GHCR, manifests live in `oojhome/k8s`, and Flux reconciles `main`; see `oojhome/k8s/README.md` for the one-time Flux bootstrap.
 
 Planned for bare metal: a host-side pull-based update loop (NixOS `system.autoUpgrade` or a systemd timer) that resolves `main` to a commit SHA, rebuilds and switches, logs the deployed SHA, and does not reboot automatically. MicroVM guests will be updated with `deploy-rs` from the hypervisor/ops controller. `just switch <host>` remains the manual bootstrap/recovery path.
 

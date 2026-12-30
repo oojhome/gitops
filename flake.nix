@@ -53,31 +53,24 @@
     let
       username = "ooj";
       system = "x86_64-linux";
-      systems = [ system ];
+      pkgs = nixpkgs.legacyPackages.${system};
       homelabHardware = ./hosts/homelab/hardware-configuration.nix;
       kubeNodes = import ./guests/kube-nodes.nix;
 
-      forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
-
-      gitHooksFor =
-        system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        git-hooks.lib.${system}.run {
-          src = ./.;
-          hooks = {
-            commit-msg = {
-              enable = true;
-              name = "conventional-commit";
-              entry = "${pkgs.cocogitto}/bin/cog verify --ignore-merge-commits --ignore-fixup-commits --file";
-              stages = [ "commit-msg" ];
-            };
-            deadnix.enable = true;
-            nixfmt.enable = true;
-            statix.enable = true;
+      gitHooks = git-hooks.lib.${system}.run {
+        src = ./.;
+        hooks = {
+          commit-msg = {
+            enable = true;
+            name = "conventional-commit";
+            entry = "${pkgs.cocogitto}/bin/cog verify --ignore-merge-commits --ignore-fixup-commits --file";
+            stages = [ "commit-msg" ];
           };
+          deadnix.enable = true;
+          nixfmt.enable = true;
+          statix.enable = true;
         };
+      };
     in
     {
       nixosConfigurations = {
@@ -160,56 +153,45 @@
       };
 
       # Build packages or images
-      packages = forEachSystem (pkgs: {
+      packages.${system} = {
         openwrt = pkgs.callPackage ./img/linksys-mx2000 {
           inherit openwrt-imagebuilder;
         };
-      });
+      };
 
       # Dev shell for dev machines and homelab nodes
-      devShells = forEachSystem (
-        pkgs:
-        let
-          hooks = gitHooksFor pkgs.stdenv.hostPlatform.system;
-        in
-        {
-          default = pkgs.mkShell {
-            packages =
-              (with pkgs; [
-                age
-                cocogitto
-                deadnix
-                pkgs.deploy-rs
-                gh
-                git
-                just
-                just-formatter
-                just-lsp
-                nh
-                nix-output-monitor
-                nix-tree
-                nixfmt-tree
-                sops
-                ssh-to-age
-                statix
-              ])
-              ++ hooks.enabledPackages;
-            inherit (hooks) shellHook;
-          };
-        }
-      );
+      devShells.${system}.default = pkgs.mkShell {
+        packages =
+          (with pkgs; [
+            age
+            cocogitto
+            deadnix
+            pkgs.deploy-rs
+            gh
+            git
+            just
+            just-formatter
+            just-lsp
+            nh
+            nix-output-monitor
+            nix-tree
+            nixfmt-tree
+            sops
+            ssh-to-age
+            statix
+          ])
+          ++ gitHooks.enabledPackages;
+        inherit (gitHooks) shellHook;
+      };
 
       # Checks to run during deployment
-      checks = forEachSystem (
-        pkgs:
-        {
-          pre-commit-check = gitHooksFor pkgs.stdenv.hostPlatform.system;
-        }
-        // deploy-rs.lib.${pkgs.stdenv.hostPlatform.system}.deployChecks self.deploy
-      );
+      checks.${system} = {
+        pre-commit-check = gitHooks;
+      }
+      // deploy-rs.lib.${system}.deployChecks self.deploy;
 
       # Formatting
-      formatter = forEachSystem (pkgs: pkgs.nixfmt-tree);
+      formatter.${system} = pkgs.nixfmt-tree;
     }
     // {
       # MicroVM deployments managed by deploy-rs

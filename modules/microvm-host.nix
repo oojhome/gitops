@@ -24,6 +24,7 @@ in
     );
   };
 
+  # WSL masks firewall.service by default; forcing it loads the NAT rules needed by guests.
   systemd = {
     services =
       lib.listToAttrs (
@@ -41,6 +42,7 @@ in
       // {
         firewall.enable = lib.mkForce true;
 
+        # sops-nix custom paths are symlinks; stage a real file so virtiofs works inside guests.
         stage-k3s-token = {
           description = "Stage k3s cluster token for guest virtiofs";
           wantedBy = [ "multi-user.target" ];

@@ -1,4 +1,5 @@
 {
+  lib,
   username,
   ...
 }:
@@ -8,7 +9,13 @@
     ../../modules/microvm-host.nix
   ];
 
-  networking.nat.externalInterface = "eth0";
+  # WSL manages eth0 and resolv.conf itself; only NAT microVM traffic leaving eth0.
+  networking = {
+    nat.externalInterface = "eth0";
+    useDHCP = lib.mkForce false;
+  };
+
+  services.resolved.enable = lib.mkForce false;
 
   wsl = {
     enable = true;

@@ -101,4 +101,4 @@ Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
 - Add ops controller VM, NAS/media/game/mesh VMs; Flux bootstrap is currently a one-time manual `kubectl apply` (flux-system manifests live in `oojhome/k8s`, and hello is running).
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
-- `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, `iac`, `docs`, and `k8s` are public. Protected-branch rules exist for all five; `gitops` requires `checks` and `commits` status checks.
+- `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, `iac`, `docs`, `k8s`, and `containers` are public. Protected-branch rules are declared for all six; `gitops` requires `checks` and `commits` status checks. Applying the newer iaC additions still requires an `admin:org` token.
