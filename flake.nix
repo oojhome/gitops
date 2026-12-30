@@ -166,19 +166,6 @@
           ];
         };
 
-        ops = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit username inventory adminKey;
-          };
-          modules = [
-            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
-            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
-            ./guests/base.nix
-            ./guests/fullvm.nix
-            { networking.hostName = "ops"; }
-          ];
-        };
       };
 
       # Build packages or images
@@ -270,21 +257,6 @@
             profiles.system = {
               user = "root";
               path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-3;
-            };
-          };
-
-          ops = {
-            hostname = inventory.nodes.ops.ip;
-            sshUser = "root";
-            sshOpts = [
-              "-o"
-              "StrictHostKeyChecking=accept-new"
-            ];
-            autoRollback = true;
-            magicRollback = true;
-            profiles.system = {
-              user = "root";
-              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.ops;
             };
           };
         };
