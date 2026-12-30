@@ -51,6 +51,12 @@ switch host:
 commits range="origin/main..HEAD":
     cog check --ignore-merge-commits --ignore-fixup-commits {{range}}
 
+# Edit encrypted host secrets
+edit-secrets file="secrets/homelab.yaml":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    sops "{{file}}" || test $? -eq 200
+
 # Update flake.lock dependencies
 update:
     nix flake update
