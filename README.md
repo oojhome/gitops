@@ -44,14 +44,14 @@ Run inside the dev shell (`nix develop`):
 
    ```sh
    nix shell nixpkgs#git
-   git clone https://github.com/ujaandas/homelab.git ~/homelab
+   git clone https://github.com/oojhome/gitops.git ~/gitops
    exit
    ```
 
 3. Enter the dev shell (this installs the git hooks):
 
    ```sh
-   cd ~/homelab
+   cd ~/gitops
    nix develop
    ```
 
@@ -77,6 +77,23 @@ There is no self-hosted GitHub Actions runner. All workflows use GitHub-hosted r
 Merging a PR to `main` does not deploy yet. During the WSL phase, apply changes manually with `just switch homelab-wsl`; the recipe prints a warning and requires typing `yes`. This bypasses the normal review path, so use it only for bootstrap or recovery.
 
 Planned for bare metal: a host-side pull-based update loop (NixOS `system.autoUpgrade` or a systemd timer) that resolves `main` to a commit SHA, rebuilds and switches, logs the deployed SHA, and does not reboot automatically. MicroVM guests will be updated with `deploy-rs` from the hypervisor/ops controller. `just switch <host>` remains the manual bootstrap/recovery path.
+
+## Secrets
+
+Host secrets are managed with `sops-nix` and encrypted in `secrets/homelab.yaml` using SOPS/age. `.sops.yaml` lists two age recipients:
+
+- the homelab host SSH Ed25519 key (`ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`) for decryption on the host;
+- the admin user's SSH Ed25519 key (`ssh-to-age < ~/.ssh/id_ed25519.pub`) for editing secrets locally.
+
+The host decrypts via `/etc/ssh/ssh_host_ed25519_key` (`sops.age.sshKeyPaths` in `modules/secrets.nix`); there is no separate `/var/lib/sops-nix` key. The host SSH key is therefore a bootstrap identity: back it up/provision it separately and never bake it into images.
+
+To edit secrets, convert your local SSH key to an age key once, then use `sops` from the dev shell:
+
+```sh
+mkdir -p ~/.config/sops/age
+nix develop . --command bash -c 'ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt'
+nix develop . --command sops secrets/homelab.yaml
+```
 
 ## Conventions
 
