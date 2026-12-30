@@ -19,6 +19,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    k8s = {
+      url = "github:oojhome/k8s";
+      flake = false;
+    };
+
     microvm = {
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -55,7 +60,7 @@
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
       homelabHardware = ./hosts/homelab/hardware-configuration.nix;
-      kubeNodes = import ./guests/kube-nodes.nix;
+      inventory = import ./guests/inventory.nix;
 
       gitHooks = git-hooks.lib.${system}.run {
         src = ./.;
@@ -77,7 +82,7 @@
         homelab = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username self;
+            inherit username self inventory;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -92,7 +97,7 @@
         homelab-wsl = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username self;
+            inherit username self inventory;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -106,15 +111,16 @@
         kube-1 = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username;
+            inherit username inventory;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
             microvm.nixosModules.microvm
             ./guests/base.nix
-            ./guests/kube.nix
+            ./guests/microvm.nix
             ./guests/k3s.nix
+            ./guests/k3s-bootstrap.nix
             { networking.hostName = "kube-1"; }
           ];
         };
@@ -122,14 +128,14 @@
         kube-2 = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username;
+            inherit username inventory;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
             microvm.nixosModules.microvm
             ./guests/base.nix
-            ./guests/kube.nix
+            ./guests/microvm.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-2"; }
           ];
@@ -138,14 +144,14 @@
         kube-3 = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username;
+            inherit username inventory;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
             microvm.nixosModules.microvm
             ./guests/base.nix
-            ./guests/kube.nix
+            ./guests/microvm.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-3"; }
           ];
@@ -167,15 +173,18 @@
             cocogitto
             deadnix
             pkgs.deploy-rs
+            fluxcd
             gh
             git
             just
             just-formatter
             just-lsp
+            kubectl
             nh
             nix-output-monitor
             nix-tree
             nixfmt-tree
+            openssh
             sops
             statix
           ])
@@ -197,7 +206,7 @@
       deploy = {
         nodes = {
           kube-1 = {
-            hostname = kubeNodes.kube-1.ip;
+            hostname = inventory.nodes.kube-1.ip;
             sshUser = "root";
             sshOpts = [
               "-o"
@@ -212,7 +221,7 @@
           };
 
           kube-2 = {
-            hostname = kubeNodes.kube-2.ip;
+            hostname = inventory.nodes.kube-2.ip;
             sshUser = "root";
             sshOpts = [
               "-o"
@@ -227,7 +236,7 @@
           };
 
           kube-3 = {
-            hostname = kubeNodes.kube-3.ip;
+            hostname = inventory.nodes.kube-3.ip;
             sshUser = "root";
             sshOpts = [
               "-o"

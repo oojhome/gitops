@@ -217,6 +217,22 @@
         "type": "github"
       }
     },
+    "k8s": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798637445,
+        "narHash": "sha256-bgdMCp8aT+4qPCZpKcrCEeIQjnvunKF7SKF7oYoODeU=",
+        "owner": "oojhome",
+        "repo": "k8s",
+        "rev": "8e806182a1d08ed84ac197223b737690a69c5a50",
+        "type": "github"
+      },
+      "original": {
+        "owner": "oojhome",
+        "repo": "k8s",
+        "type": "github"
+      }
+    },
     "microvm": {
       "inputs": {
         "nixpkgs": [
@@ -295,6 +311,7 @@
         "deploy-rs": "deploy-rs",
         "dotfiles": "dotfiles",
         "git-hooks": "git-hooks",
+        "k8s": "k8s",
         "microvm": "microvm",
         "nixpkgs": "nixpkgs",
         "openwrt-imagebuilder": "openwrt-imagebuilder",

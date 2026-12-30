@@ -14,25 +14,17 @@ jobs:
   checks:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      - name: Evaluate homelab configuration
-        run: nix eval .#nixosConfigurations.homelab.config.system.build.toplevel.drvPath
-
-      - name: Evaluate homelab WSL configuration
-        run: nix eval .#nixosConfigurations.homelab-wsl.config.system.build.toplevel.drvPath
-
-      - name: Evaluate kube microVM configurations
+      - name: Evaluate NixOS configurations
         run: |
-          nix eval .#nixosConfigurations.kube-1.config.system.build.toplevel.drvPath
-          nix eval .#nixosConfigurations.kube-2.config.system.build.toplevel.drvPath
-          nix eval .#nixosConfigurations.kube-3.config.system.build.toplevel.drvPath
+          nix eval .#nixosConfigurations --apply 'builtins.mapAttrs (_: c: c.config.system.build.toplevel.drvPath)'
 
       - name: Evaluate dev shell
         run: nix eval .#devShells.x86_64-linux.default.drvPath
@@ -47,12 +39,12 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Install Nix
-        uses: cachix/install-nix-action@v32.1.1
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:
           extra_nix_config: |
             experimental-features = nix-command flakes
