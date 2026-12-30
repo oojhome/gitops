@@ -26,9 +26,9 @@ in
         proto = "virtiofs";
       }
       {
-        source = "/run/secrets";
-        mountPoint = "/run/host-secrets";
-        tag = "host-secrets";
+        source = "/run/k3s-token";
+        mountPoint = "/run/k3s-token";
+        tag = "k3s-token";
         proto = "virtiofs";
         readOnly = true;
       }

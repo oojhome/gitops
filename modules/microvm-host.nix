@@ -3,7 +3,7 @@ let
   nodes = import ../guests/kube-nodes.nix;
 in
 {
-  sops.secrets.k3s_cluster_token = { };
+  sops.secrets.k3s_cluster_token.path = "/run/k3s-token/token";
 
   microvm = {
     autostart = lib.attrNames nodes;
