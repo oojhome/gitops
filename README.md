@@ -25,8 +25,7 @@ Run inside the dev shell (`nix develop`):
 | `just check` | Validate flake syntax/inputs/outputs |
 | `just test` | Run `check` + `lint` |
 | `just commits` | Check commit messages follow Conventional Commits |
-| `just switch <host>` | Switch the current machine to a host (`homelab` or `homelab-wsl`) |
-| `just deploy` | Apply the current machine's host config (used by the deploy workflow) |
+| `just switch <host>` | Manually switch the current machine to a host (`homelab` or `homelab-wsl`); bootstrap/recovery only, prompts for confirmation |
 | `just update` | Update `flake.lock` |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
@@ -71,20 +70,13 @@ Run inside the dev shell (`nix develop`):
    just build openwrt
    ```
 
-## Automatic deployment
+## Deployment
 
-Merging a PR to `main` runs the `Deploy` workflow on a self-hosted runner on the homelab; it runs `just deploy`, which picks `homelab-wsl` when running under WSL and `homelab` on bare metal.
+There is no self-hosted GitHub Actions runner. All workflows use GitHub-hosted runners; a self-hosted runner on this public repository would expose the homelab host to untrusted workflow code.
 
-Bootstrap once:
+Merging a PR to `main` does not deploy yet. During the WSL phase, apply changes manually with `just switch homelab-wsl`; the recipe prints a warning and requires typing `yes`. This bypasses the normal review path, so use it only for bootstrap or recovery.
 
-1. Register a self-hosted GitHub Actions runner for `oojhome/gitops` on the homelab with the `homelab` label (in addition to `self-hosted`).
-2. Enable the deploy job:
-
-   ```sh
-   nix run nixpkgs#gh -- variable set HOMELAB_DEPLOY_ENABLED -b true -R oojhome/gitops
-   ```
-
-Until that variable is set, the deploy job is skipped and merges do not queue deployments. Deploy jobs are serialized with the `deploy-homelab` concurrency group.
+Planned for bare metal: a host-side pull-based update loop (NixOS `system.autoUpgrade` or a systemd timer) that resolves `main` to a commit SHA, rebuilds and switches, logs the deployed SHA, and does not reboot automatically. MicroVM guests will be updated with `deploy-rs` from the hypervisor/ops controller. `just switch <host>` remains the manual bootstrap/recovery path.
 
 ## Conventions
 

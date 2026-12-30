@@ -22,8 +22,8 @@ check:
 # Run all verification checks
 test: check lint
 
-# Switch the current host to a flake host configuration
-switch host:
+# Internal: apply a host configuration without prompting (used by future automation)
+_switch host:
     #!/usr/bin/env bash
     set -euo pipefail
     if [ "$1" = "homelab" ] && [ ! -f "hosts/homelab/hardware-configuration.nix" ] && [ -f /etc/nixos/hardware-configuration.nix ]; then
@@ -32,15 +32,17 @@ switch host:
     fi
     exec nh os switch ".#$1"
 
-# Apply this machine's configuration (used by the self-hosted deploy workflow)
-deploy:
+# Switch the current host (bootstrap/recovery only; prefer merging to main)
+switch host:
     #!/usr/bin/env bash
     set -euo pipefail
-    if grep -qi microsoft /proc/version; then
-      exec just switch homelab-wsl
-    else
-      exec just switch homelab
+    echo "WARNING: manual deployment bypasses the reviewed GitOps workflow." >&2
+    echo "Prefer merging to main. Use this only for bootstrap or recovery." >&2
+    if ! read -r -p "Type 'yes' to switch '$1' manually: " answer || [ "$answer" != "yes" ]; then
+      echo "Aborted." >&2
+      exit 1
     fi
+    exec just _switch "$1"
 
 # Check commit messages follow Conventional Commits
 commits range="origin/main..HEAD":
