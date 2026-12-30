@@ -19,6 +19,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    microvm = {
+      url = "github:microvm-nix/microvm.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     openwrt-imagebuilder.url = "github:astro/nix-openwrt-imagebuilder";
 
     sops-nix = {
@@ -39,6 +44,7 @@
       deploy-rs,
       dotfiles,
       git-hooks,
+      microvm,
       openwrt-imagebuilder,
       sops-nix,
       wsl,
@@ -49,13 +55,14 @@
       system = "x86_64-linux";
       systems = [ system ];
       homelabHardware = ./hosts/homelab/hardware-configuration.nix;
+      kubeNodes = import ./guests/kube-nodes.nix;
 
       mkSystem =
         modules:
         nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username;
+            inherit username self;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -63,6 +70,32 @@
           ]
           ++ modules;
         };
+
+      mkKube =
+        name:
+        mkSystem [
+          microvm.nixosModules.microvm
+          ./guests/base.nix
+          ./guests/kube.nix
+          {
+            networking.hostName = name;
+          }
+        ];
+
+      mkDeployNode = name: {
+        hostname = kubeNodes.${name}.ip;
+        sshUser = "root";
+        sshOpts = [
+          "-o"
+          "StrictHostKeyChecking=accept-new"
+        ];
+        autoRollback = true;
+        magicRollback = true;
+        profiles.system = {
+          user = "root";
+          path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.${name};
+        };
+      };
 
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
@@ -87,16 +120,25 @@
         };
     in
     {
-      nixosConfigurations.homelab = mkSystem (
-        [ ./hosts/homelab ]
-        ++ nixpkgs.lib.optionals (builtins.pathExists homelabHardware) [ homelabHardware ]
-        ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ]
-      );
+      nixosConfigurations = {
+        homelab = mkSystem (
+          [
+            ./hosts/homelab
+            microvm.nixosModules.host
+          ]
+          ++ nixpkgs.lib.optionals (builtins.pathExists homelabHardware) [ homelabHardware ]
+          ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ]
+        );
 
-      nixosConfigurations.homelab-wsl = mkSystem [
-        wsl.nixosModules.default
-        ./hosts/homelab-wsl
-      ];
+        homelab-wsl = mkSystem [
+          wsl.nixosModules.default
+          ./hosts/homelab-wsl
+        ];
+
+        kube-1 = mkKube "kube-1";
+        kube-2 = mkKube "kube-2";
+        kube-3 = mkKube "kube-3";
+      };
 
       # Build packages or images
       packages = forEachSystem (pkgs: {
@@ -151,9 +193,13 @@
       formatter = forEachSystem (pkgs: pkgs.nixfmt-tree);
     }
     // {
-      # Define homelab host "deployments" here
+      # MicroVM deployments managed by deploy-rs
       deploy = {
-        nodes = { };
+        nodes = {
+          kube-1 = mkDeployNode "kube-1";
+          kube-2 = mkDeployNode "kube-2";
+          kube-3 = mkDeployNode "kube-3";
+        };
       };
     };
 }

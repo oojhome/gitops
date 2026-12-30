@@ -55,7 +55,7 @@ Two loops:
    - PRs run on GitHub-hosted runners: lint, format, evaluate flake outputs, conventional commits.
    - Do **not** run a self-hosted GitHub Actions runner while the repo is public: fork/PR workflows (even after approval) could target the host, and labels are not a security boundary. All GitHub workflows stay on GitHub-hosted runners.
    - On bare metal, deployment is a host-side pull loop (`system.autoUpgrade` or a systemd timer): resolve `main` to a commit SHA, build/switch that exact revision, log the SHA, serialize with a lock, and do not reboot automatically. During the WSL phase, use guarded manual `just switch homelab-wsl` for bootstrap/recovery.
-   - MicroVM guests are deployed via deploy-rs from the hypervisor/`ops` controller with magic rollback enabled. Host updates preserve previous generations; a controller inside the host cannot rescue a dead host, so recovery relies on previous boot generations, console access, and images.
+   - MicroVM guests (`kube-1`, `kube-2`, `kube-3`) are defined as `nixosConfigurations` and deployed via deploy-rs with magic rollback enabled. Host updates preserve previous generations; a controller inside the host cannot rescue a dead host, so recovery relies on previous boot generations, console access, and images.
 2. **Kubernetes loop**
    - Flux CD in the k3s cluster watches `oojhome/k8s`.
    - Images built by `oojhome/containers` Actions are referenced by digest; Renovate/manual PR updates.
@@ -84,7 +84,7 @@ Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed
 - OpenWrt package evaluation fails on Linux due to IFD in `nix-openwrt-imagebuilder`; skipped in `just check` and CI until fixed.
 - `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
 - Add host SSH/age identity backup and provisioning procedure (sops-nix scaffold is in place).
-- Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log) and deploy-rs nodes for microVM guests; no self-hosted Actions runner.
-- Add 3 microVM k3s configs, `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
+- Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
+- Install k3s on the `kube-1`/`kube-2`/`kube-3` microVMs (base guest configs and deploy-rs nodes exist), add `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
 - `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, and `iac` are public. Protected-branch rules exist for all three; `gitops` requires `checks` and `commits` status checks.

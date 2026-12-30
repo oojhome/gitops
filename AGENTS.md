@@ -21,7 +21,8 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 - `hosts/homelab-wsl` imports `hosts/homelab` and the NixOS-WSL module for the current WSL phase. Never switch the WSL machine to plain `homelab` — that removes `/etc/wsl.conf`, systemd-in-WSL, WSL networking, and breaks the distro. Use `just switch homelab-wsl` until bare metal.
 - `just switch <host>` warns and prompts for confirmation, copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` on first run, and then runs `nh os switch .#<host>`. The internal `_switch` recipe is the unprompted primitive reserved for future automation.
 - `img/linksys-mx2000` is an OpenWrt image build. Its package evaluation currently fails on Linux due to an IFD issue in `nix-openwrt-imagebuilder`; `just check` and CI skip evaluating that package for now. `just build openwrt` is still present.
-- `deploy-rs` is wired as a flake input and `checks` include `deployChecks`, but `deploy.nodes` is still empty.
+- `microvm.nix` is wired as a flake input. `guests/base.nix` + `guests/kube.nix` define `kube-1`, `kube-2`, and `kube-3` microVM configs (qemu, static IPs 10.0.0.11–13 on host bridge `virbr0`), and `modules/microvm-host.nix` adds the host microvm module, autostart, bridge, and NAT on `hosts/homelab`. k3s is not installed in the guests yet.
+- `deploy-rs` has `deploy.nodes` for `kube-1`/`kube-2`/`kube-3` using root SSH and magic rollback; key provisioning for the guests is still manual.
 - `sops-nix` is imported for both hosts. Host secrets are encrypted in `secrets/homelab.yaml` with recipients in `.sops.yaml`: the host SSH Ed25519 age key and the admin user key. `modules/secrets.nix` decrypts on the host using `/etc/ssh/ssh_host_ed25519_key`; there is no `/var/lib/sops-nix` key. The host SSH key is a bootstrap identity and must be backed up/provisioned separately.
 - `.github/workflows/checks.yml` runs lint/format checks and commit-message checks on GitHub-hosted Linux runners; it does not yet build images or deploy. There is no deploy workflow.
 - `AGENTS.md` and `docs/architecture.md` were added to preserve context for new OpenCode sessions on other machines.
@@ -45,7 +46,7 @@ just commits         # conventional commit check for origin/main..HEAD
 
 ## Planned direction
 
-- 3 microVMs on the `homelab` host running k3s (3 server nodes, embedded etcd) for learning Kubernetes HA.
+- 3 microVMs on the `homelab` host running k3s (3 server nodes, embedded etcd) for learning Kubernetes HA. Base guest definitions and deploy-rs nodes exist; k3s setup is next.
 - Microvm.nix (use `github:microvm-nix/microvm.nix`; no tagged releases — pin main in `flake.lock`).
 - Flux CD on k3s, manifests in a separate `oojhome/k8s` repo; SOPS/age for Kubernetes secrets.
 - Host-side pull-based deployment on bare metal (resolve `main` to a commit SHA, rebuild/switch, log) instead of a self-hosted Actions runner. Later the `ops` microVM can run `deploy-rs` for microVM guests; keep all GitHub workflows on GitHub-hosted runners.

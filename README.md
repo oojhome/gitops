@@ -9,6 +9,8 @@ The previous homelab configuration is preserved on the `archive` branch.
 - `.github/workflows/` — CI checks
 - `hosts/homelab/` — NixOS configuration for the bare-metal homelab host
 - `hosts/homelab-wsl/` — NixOS-WSL configuration for running the homelab in WSL until bare metal
+- `guests/` — microVM guest definitions (`kube-1`, `kube-2`, `kube-3`)
+- `modules/` — shared NixOS modules (`secrets.nix`, `microvm-host.nix`)
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
 - `flake.nix` — NixOS hosts, packages, dev shell, checks, formatter
 - `Justfile` — common tasks
