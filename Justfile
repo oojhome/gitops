@@ -17,6 +17,9 @@ lint:
 check:
     nix eval .#nixosConfigurations.homelab.config.system.build.toplevel.drvPath
     nix eval .#nixosConfigurations.homelab-wsl.config.system.build.toplevel.drvPath
+    nix eval .#nixosConfigurations.kube-1.config.system.build.toplevel.drvPath
+    nix eval .#nixosConfigurations.kube-2.config.system.build.toplevel.drvPath
+    nix eval .#nixosConfigurations.kube-3.config.system.build.toplevel.drvPath
     nix eval .#devShells.x86_64-linux.default.drvPath
 
 # Run all verification checks

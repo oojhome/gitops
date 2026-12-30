@@ -1,5 +1,8 @@
 {
-  imports = [ ../base.nix ];
+  imports = [
+    ../base.nix
+    ../../modules/microvm-host.nix
+  ];
 
   networking.nftables.enable = true;
 
