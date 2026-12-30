@@ -1,10 +1,8 @@
 {
+  adminKey,
   username,
   ...
 }:
-let
-  adminKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAt2m43iuLZ6DDQtzBKQNpI8BOoQC4gmnIeXxSiTpuCO ooj@nixos";
-in
 {
   system.stateVersion = "26.11";
   time.timeZone = "UTC";
