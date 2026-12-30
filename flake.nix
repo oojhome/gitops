@@ -77,6 +77,7 @@
           microvm.nixosModules.microvm
           ./guests/base.nix
           ./guests/kube.nix
+          ./guests/k3s.nix
           {
             networking.hostName = name;
           }

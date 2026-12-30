@@ -25,6 +25,13 @@ in
         tag = "ro-store";
         proto = "virtiofs";
       }
+      {
+        source = "/run/secrets";
+        mountPoint = "/run/host-secrets";
+        tag = "host-secrets";
+        proto = "virtiofs";
+        readOnly = true;
+      }
     ];
 
     volumes = [

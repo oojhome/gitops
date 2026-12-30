@@ -3,12 +3,27 @@ let
   nodes = import ../guests/kube-nodes.nix;
 in
 {
+  sops.secrets.k3s_cluster_token = { };
+
   microvm = {
     autostart = lib.attrNames nodes;
     vms = lib.genAttrs (lib.attrNames nodes) (_: {
       flake = self;
     });
   };
+
+  systemd.services = lib.listToAttrs (
+    lib.concatMap (name: [
+      {
+        name = "microvm@${name}";
+        value.after = [ "sops-install-secrets.service" ];
+      }
+      {
+        name = "microvm-virtiofsd@${name}";
+        value.after = [ "sops-install-secrets.service" ];
+      }
+    ]) (lib.attrNames nodes)
+  );
 
   networking = {
     useNetworkd = true;

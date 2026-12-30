@@ -85,6 +85,6 @@ Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed
 - `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
 - Add host SSH/age identity backup and provisioning procedure (sops-nix scaffold is in place).
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
-- Install k3s on the `kube-1`/`kube-2`/`kube-3` microVMs (base guest configs and deploy-rs nodes exist), add `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
+- Bootstrap Flux on the k3s cluster and add the `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
 - `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, and `iac` are public. Protected-branch rules exist for all three; `gitops` requires `checks` and `commits` status checks.
