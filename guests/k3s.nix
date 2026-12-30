@@ -5,6 +5,17 @@ let
   bootstrap = "kube-1";
 in
 {
+  networking.firewall = {
+    allowedTCPPorts = [
+      2379
+      2380
+      6443
+      10250
+      10256
+    ];
+    allowedUDPPorts = [ 8472 ];
+  };
+
   services.k3s = {
     enable = true;
     role = "server";

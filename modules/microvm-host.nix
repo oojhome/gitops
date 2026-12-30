@@ -35,6 +35,8 @@ in
         ]) (lib.attrNames nodes)
       )
       // {
+        firewall.enable = lib.mkForce true;
+
         stage-k3s-token = {
           description = "Stage k3s cluster token for guest virtiofs";
           wantedBy = [ "multi-user.target" ];
