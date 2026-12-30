@@ -108,6 +108,7 @@
                 cocogitto
                 deadnix
                 pkgs.deploy-rs
+                gh
                 git
                 just
                 just-formatter
