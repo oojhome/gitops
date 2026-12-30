@@ -1,10 +1,13 @@
 {
+  config,
   lib,
   self,
   ...
 }:
 let
-  nodes = import ../guests/kube-nodes.nix;
+  inventory = import ../guests/inventory.nix;
+  inherit (inventory) nodes;
+  prefixLength = lib.last (lib.splitString "/" inventory.network.cidr);
 in
 {
   sops.secrets.k3s_cluster_token = { };
@@ -31,11 +34,17 @@ in
         lib.concatMap (name: [
           {
             name = "microvm@${name}";
-            value.after = [ "stage-k3s-token.service" ];
+            value = {
+              after = [ "stage-k3s-token.service" ];
+              requires = [ "stage-k3s-token.service" ];
+            };
           }
           {
             name = "microvm-virtiofsd@${name}";
-            value.after = [ "stage-k3s-token.service" ];
+            value = {
+              after = [ "stage-k3s-token.service" ];
+              requires = [ "stage-k3s-token.service" ];
+            };
           }
         ]) (lib.attrNames nodes)
       )
@@ -53,8 +62,9 @@ in
           ]) (lib.attrNames nodes);
           serviceConfig.Type = "oneshot";
           script = ''
-            rm -f /run/k3s-token/token
-            install -D -m 0400 /run/secrets/k3s_cluster_token /run/k3s-token/token
+            install -d -m 0755 /run/k3s-token
+            install -m 0400 ${lib.escapeShellArg config.sops.secrets.k3s_cluster_token.path} /run/k3s-token/.token.tmp
+            mv -f /run/k3s-token/.token.tmp /run/k3s-token/token
           '';
         };
       };
@@ -70,7 +80,7 @@ in
       networks = {
         "20-microvm-bridge" = {
           matchConfig.Name = "virbr0";
-          addresses = [ { Address = "10.0.0.1/24"; } ];
+          addresses = [ { Address = "${inventory.network.gateway}/${prefixLength}"; } ];
           networkConfig.ConfigureWithoutCarrier = true;
         };
 

@@ -1,18 +1,23 @@
-{ config, ... }:
+{
+  config,
+  inventory,
+  lib,
+  ...
+}:
 let
-  nodes = import ./kube-nodes.nix;
-  node = nodes.${config.networking.hostName};
+  name = config.networking.hostName;
+  node = inventory.nodes.${name};
+  prefixLength = lib.last (lib.splitString "/" inventory.network.cidr);
 in
 {
   microvm = {
     hypervisor = "qemu";
-    vcpu = 2;
-    mem = 1536;
+    inherit (node) vcpu mem;
 
     interfaces = [
       {
         type = "tap";
-        id = "vm-${config.networking.hostName}";
+        id = "vm-${name}";
         inherit (node) mac;
       }
     ];
@@ -24,20 +29,13 @@ in
         tag = "ro-store";
         proto = "virtiofs";
       }
-      {
-        source = "/run/k3s-token";
-        mountPoint = "/run/k3s-token";
-        tag = "k3s-token";
-        proto = "virtiofs";
-        readOnly = true;
-      }
     ];
 
     volumes = [
       {
         mountPoint = "/var";
         image = "var.img";
-        size = 4096;
+        size = node.diskSize;
       }
     ];
   };
@@ -49,12 +47,9 @@ in
     networks."20-lan" = {
       matchConfig.Name = "en*";
       networkConfig = {
-        Address = [ "${node.ip}/24" ];
-        Gateway = "10.0.0.1";
-        DNS = [
-          "1.1.1.1"
-          "8.8.8.8"
-        ];
+        Address = [ "${node.ip}/${prefixLength}" ];
+        Gateway = inventory.network.gateway;
+        DNS = inventory.network.dns;
         DHCP = "no";
         IPv6AcceptRA = false;
       };
