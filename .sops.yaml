@@ -1,0 +1,9 @@
+keys:
+  - &homelab-host age1m84m3ctmwc322l0gzvvwp0d5u9rnnqmllqpl9wq55ccznahy6gqqpq86w0
+  - &admin age17fxlju7sn4hcxme0tmxhgzsvxakdkapguzcarlz3qs827nvg5sysgezdca
+creation_rules:
+  - path_regex: secrets/.*\.yaml$
+    key_groups:
+      - age:
+          - *homelab-host
+          - *admin

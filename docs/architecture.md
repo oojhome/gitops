@@ -71,6 +71,8 @@ Images:
 
 Preferred approach: `sops-nix` for NixOS + SOPS/age for Flux/Kubernetes, one toolchain and one admin workflow. `agenix` has nicer per-secret DX but is NixOS-only; keeping both agenix (host) and SOPS (K8s) is also acceptable. CI never decrypts secrets. Use separate recipients/keys for hosts and cluster.
 
+Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed25519 key plus the admin user's SSH key (`.sops.yaml`). sops-nix decrypts on the host via `sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ]`; no dedicated `/var/lib/sops-nix` key is generated. The host SSH key is a bootstrap identity and must be backed up/provisioned out-of-band, never baked into CI-built images.
+
 ## Registry and build cache
 
 - Nix binary cache (e.g. attic/harmonia) is more useful than an OCI registry for this stack; keep an off-host copy.
@@ -81,7 +83,7 @@ Preferred approach: `sops-nix` for NixOS + SOPS/age for Flux/Kubernetes, one too
 
 - OpenWrt package evaluation fails on Linux due to IFD in `nix-openwrt-imagebuilder`; skipped in `just check` and CI until fixed.
 - `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
-- Add agenix/sops-nix secrets scaffold and host key/identity backup procedure.
+- Add host SSH/age identity backup and provisioning procedure (sops-nix scaffold is in place).
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log) and deploy-rs nodes for microVM guests; no self-hosted Actions runner.
 - Add 3 microVM k3s configs, `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).

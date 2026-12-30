@@ -22,6 +22,7 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 - `just switch <host>` warns and prompts for confirmation, copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` on first run, and then runs `nh os switch .#<host>`. The internal `_switch` recipe is the unprompted primitive reserved for future automation.
 - `img/linksys-mx2000` is an OpenWrt image build. Its package evaluation currently fails on Linux due to an IFD issue in `nix-openwrt-imagebuilder`; `just check` and CI skip evaluating that package for now. `just build openwrt` is still present.
 - `deploy-rs` is wired as a flake input and `checks` include `deployChecks`, but `deploy.nodes` is still empty.
+- `sops-nix` is imported for both hosts. Host secrets are encrypted in `secrets/homelab.yaml` with recipients in `.sops.yaml`: the host SSH Ed25519 age key and the admin user key. `modules/secrets.nix` decrypts on the host using `/etc/ssh/ssh_host_ed25519_key`; there is no `/var/lib/sops-nix` key. The host SSH key is a bootstrap identity and must be backed up/provisioned separately.
 - `.github/workflows/checks.yml` runs lint/format checks and commit-message checks on GitHub-hosted Linux runners; it does not yet build images or deploy. There is no deploy workflow.
 - `AGENTS.md` and `docs/architecture.md` were added to preserve context for new OpenCode sessions on other machines.
 - `oojhome/.github` holds the org profile + reusable `nix-checks` and `conventional-commits` workflows.

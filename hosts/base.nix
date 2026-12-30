@@ -7,6 +7,7 @@
 {
   imports = [
     dotfiles.nixosModules.common
+    ../modules/secrets.nix
   ];
 
   system.stateVersion = "26.11";

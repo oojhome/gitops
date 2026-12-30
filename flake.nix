@@ -21,6 +21,11 @@
 
     openwrt-imagebuilder.url = "github:astro/nix-openwrt-imagebuilder";
 
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     wsl = {
       url = "github:nix-community/NixOS-WSL/main";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -35,6 +40,7 @@
       dotfiles,
       git-hooks,
       openwrt-imagebuilder,
+      sops-nix,
       wsl,
       ...
     }:
@@ -51,7 +57,11 @@
           specialArgs = inputs // {
             inherit username;
           };
-          modules = [ dotfiles.inputs.home-manager.nixosModules.home-manager ] ++ modules;
+          modules = [
+            dotfiles.inputs.home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
+          ]
+          ++ modules;
         };
 
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
@@ -105,6 +115,7 @@
           default = pkgs.mkShell {
             packages =
               (with pkgs; [
+                age
                 cocogitto
                 deadnix
                 pkgs.deploy-rs
@@ -117,6 +128,8 @@
                 nix-output-monitor
                 nix-tree
                 nixfmt-tree
+                sops
+                ssh-to-age
                 statix
               ])
               ++ hooks.enabledPackages;
