@@ -61,6 +61,7 @@
       pkgs = nixpkgs.legacyPackages.${system};
       homelabHardware = ./hosts/homelab/hardware-configuration.nix;
       inventory = import ./guests/inventory.nix;
+      adminKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAt2m43iuLZ6DDQtzBKQNpI8BOoQC4gmnIeXxSiTpuCO ooj@nixos";
 
       gitHooks = git-hooks.lib.${system}.run {
         src = ./.;
@@ -82,7 +83,12 @@
         homelab = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username self inventory;
+            inherit
+              username
+              self
+              inventory
+              adminKey
+              ;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -97,7 +103,12 @@
         homelab-wsl = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username self inventory;
+            inherit
+              username
+              self
+              inventory
+              adminKey
+              ;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -111,7 +122,7 @@
         kube-1 = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username inventory;
+            inherit username inventory adminKey;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -128,7 +139,7 @@
         kube-2 = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username inventory;
+            inherit username inventory adminKey;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -144,7 +155,7 @@
         kube-3 = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {
-            inherit username inventory;
+            inherit username inventory adminKey;
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
@@ -154,6 +165,19 @@
             ./guests/microvm.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-3"; }
+          ];
+        };
+
+        ops = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username inventory adminKey;
+          };
+          modules = [
+            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
+            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
+            ./guests/fullvm.nix
+            { networking.hostName = "ops"; }
           ];
         };
       };
@@ -247,6 +271,21 @@
             profiles.system = {
               user = "root";
               path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-3;
+            };
+          };
+
+          ops = {
+            hostname = inventory.vms.ops.ip;
+            sshUser = "root";
+            sshOpts = [
+              "-o"
+              "StrictHostKeyChecking=accept-new"
+            ];
+            autoRollback = true;
+            magicRollback = true;
+            profiles.system = {
+              user = "root";
+              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.ops;
             };
           };
         };

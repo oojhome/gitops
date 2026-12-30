@@ -138,6 +138,10 @@ update:
 update-k8s:
     nix flake update k8s
 
+# Deploy a full VM with deploy-rs (skips flake checks due the known OpenWrt issue)
+deploy target:
+    deploy --skip-checks .#{{target}}
+
 # Build a package (e.g. just build openwrt)
 build target:
     nix build .#{{target}}

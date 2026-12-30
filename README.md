@@ -9,8 +9,8 @@ The previous homelab configuration is preserved on the `archive` branch.
 - `.github/workflows/` — CI checks
 - `hosts/homelab/` — NixOS configuration for the future bare-metal homelab host
 - `hosts/homelab-wsl/` — NixOS-WSL configuration; currently hosts the `kube-1/2/3` microVMs
-- `guests/` — microVM guest topology and modules: `inventory.nix`, `base.nix`, `microvm.nix`, `k3s.nix`, `k3s-bootstrap.nix`
-- `modules/` — shared NixOS modules (`secrets.nix`, `microvm-host.nix`)
+- `guests/` — guest topology and modules: `inventory.nix`, `base.nix`, `microvm.nix`, `k3s.nix`, `k3s-bootstrap.nix`, `fullvm.nix`
+- `modules/` — shared NixOS modules (`secrets.nix`, `microvm-host.nix`, `fullvm-host.nix`)
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
 - `flake.nix` — NixOS hosts, packages, dev shell, checks, formatter
 - `Justfile` — common tasks
@@ -34,6 +34,7 @@ Run inside the dev shell (`nix develop`):
 | `just switch <host>` | Manually switch the current machine to a host (`homelab` or `homelab-wsl`); bootstrap/recovery only, prompts for confirmation |
 | `just update` | Update `flake.lock` inputs other than the pinned `k8s` bootstrap snapshot |
 | `just update-k8s` | Refresh the pinned `k8s` Flux bootstrap manifests in `flake.lock` |
+| `just deploy <target>` | Deploy a full VM with `deploy-rs` (e.g. `just deploy ops`) |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
 
@@ -100,6 +101,14 @@ Run inside the dev shell (`nix develop`):
 There is no self-hosted GitHub Actions runner. All workflows use GitHub-hosted runners; a self-hosted runner on this public repository would expose the homelab host to untrusted workflow code.
 
 The current `homelab-wsl` host runs the three k3s microVMs. NixOS changes are applied manually with `just switch homelab-wsl` (warning + confirmation; bootstrap/recovery only). `just bootstrap` wraps that switch and waits for the cluster to come up. Changed microVMs are restarted automatically by the host switch (`restartIfChanged = true`), then k3s, Flux bootstrap, and apps come back on their own.
+
+It also runs a full QEMU VM named `ops` at `10.0.0.21` with its own writable disk and Nix store. The host owns its disk, network, and base image; `ops` itself is updated separately with `deploy-rs`:
+
+```sh
+just deploy ops
+```
+
+`fullvm-ops.service` has `restartIfChanged = false`, so host switches rebuild the base image for a future reset but leave the running VM alone. Deleting `/var/lib/vms/ops/` resets it from the current base image on next start.
 
 Kubernetes apps are GitOps: images are built by `oojhome/containers` and pushed to GHCR, manifests live in `oojhome/k8s`, and Flux reconciles `clusters/homelab/apps` on `main`. Flux bootstrap is automatic: `kube-1` applies the Flux manifests pinned by the `k8s` flake input on every boot, waits for the Flux CRDs, and then applies the sync objects. Flux does not manage `flux-system`, so there is only one owner. To upgrade Flux, update `gotk-components.yaml` in `k8s`, merge it, run `just update-k8s`, and switch the host. See `oojhome/k8s/README.md`.
 

@@ -7,6 +7,7 @@
   imports = [
     ../base.nix
     ../../modules/microvm-host.nix
+    ../../modules/fullvm-host.nix
   ];
 
   # WSL manages eth0 and resolv.conf itself; only NAT microVM traffic leaving eth0.
