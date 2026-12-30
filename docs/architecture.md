@@ -36,6 +36,8 @@ Start with the `homelab` physical host (hypervisor) and 3 small microVMs for k3s
 
 Three VMs on one host is a Kubernetes HA *lab* (etcd quorum, drains, upgrades), not true HA against physical host failure. Stateless apps can be replicated; stateful pets get one instance plus backups unless a specific HA setup is worth it.
 
+The current host is `homelab-wsl` (NixOS-WSL) and it hosts `kube-1/2/3` for now; the `homelab` bare-metal configuration is kept for when the physical host exists.
+
 ## Virtualization
 
 Use microvm.nix (`github:microvm-nix/microvm.nix`, main branch pinned in `flake.lock`). Recent changes to be aware of:
@@ -97,6 +99,6 @@ Host secrets live in `secrets/homelab.yaml` and are encrypted to the host SSH Ed
 - `hosts/homelab` currently has a fallback root filesystem and copies `/etc/nixos/hardware-configuration.nix` on first switch; replace with committed disko/hardware config for image builds.
 - Add host SSH/age identity backup and provisioning procedure (sops-nix scaffold is in place).
 - Add bare-metal host-side pull-based deploy loop (resolve `main` SHA, build/switch, log); no self-hosted Actions runner.
-- Bootstrap Flux on the k3s cluster and add the `k8s` Flux repo, ops controller VM, NAS/media/game/mesh VMs.
+- Add ops controller VM, NAS/media/game/mesh VMs; Flux bootstrap is currently a one-time manual `kubectl apply` (flux-system manifests live in `oojhome/k8s`, and hello is running).
 - Remove Dotfiles CI (done in `ujaandas/dotfiles`).
 - `oojhome` is on GitHub Free; repository rulesets only apply to public repos, so `.github`, `gitops`, `iac`, `docs`, and `k8s` are public. Protected-branch rules exist for all five; `gitops` requires `checks` and `commits` status checks.
