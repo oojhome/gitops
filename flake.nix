@@ -57,47 +57,6 @@
       homelabHardware = ./hosts/homelab/hardware-configuration.nix;
       kubeNodes = import ./guests/kube-nodes.nix;
 
-      mkSystem =
-        modules:
-        nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit username self;
-          };
-          modules = [
-            dotfiles.inputs.home-manager.nixosModules.home-manager
-            sops-nix.nixosModules.sops
-          ]
-          ++ modules;
-        };
-
-      mkKube =
-        name:
-        mkSystem [
-          microvm.nixosModules.microvm
-          ./guests/base.nix
-          ./guests/kube.nix
-          ./guests/k3s.nix
-          {
-            networking.hostName = name;
-          }
-        ];
-
-      mkDeployNode = name: {
-        hostname = kubeNodes.${name}.ip;
-        sshUser = "root";
-        sshOpts = [
-          "-o"
-          "StrictHostKeyChecking=accept-new"
-        ];
-        autoRollback = true;
-        magicRollback = true;
-        profiles.system = {
-          user = "root";
-          path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.${name};
-        };
-      };
-
       forEachSystem = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
 
       gitHooksFor =
@@ -122,23 +81,81 @@
     in
     {
       nixosConfigurations = {
-        homelab = mkSystem (
-          [
+        homelab = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username self;
+          };
+          modules = [
+            dotfiles.inputs.home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
             ./hosts/homelab
             microvm.nixosModules.host
           ]
           ++ nixpkgs.lib.optionals (builtins.pathExists homelabHardware) [ homelabHardware ]
-          ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ]
-        );
+          ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ];
+        };
 
-        homelab-wsl = mkSystem [
-          wsl.nixosModules.default
-          ./hosts/homelab-wsl
-        ];
+        homelab-wsl = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username self;
+          };
+          modules = [
+            dotfiles.inputs.home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
+            wsl.nixosModules.default
+            ./hosts/homelab-wsl
+          ];
+        };
 
-        kube-1 = mkKube "kube-1";
-        kube-2 = mkKube "kube-2";
-        kube-3 = mkKube "kube-3";
+        kube-1 = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username;
+          };
+          modules = [
+            dotfiles.inputs.home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
+            microvm.nixosModules.microvm
+            ./guests/base.nix
+            ./guests/kube.nix
+            ./guests/k3s.nix
+            { networking.hostName = "kube-1"; }
+          ];
+        };
+
+        kube-2 = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username;
+          };
+          modules = [
+            dotfiles.inputs.home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
+            microvm.nixosModules.microvm
+            ./guests/base.nix
+            ./guests/kube.nix
+            ./guests/k3s.nix
+            { networking.hostName = "kube-2"; }
+          ];
+        };
+
+        kube-3 = nixpkgs.lib.nixosSystem {
+          inherit system;
+          specialArgs = inputs // {
+            inherit username;
+          };
+          modules = [
+            dotfiles.inputs.home-manager.nixosModules.home-manager
+            sops-nix.nixosModules.sops
+            microvm.nixosModules.microvm
+            ./guests/base.nix
+            ./guests/kube.nix
+            ./guests/k3s.nix
+            { networking.hostName = "kube-3"; }
+          ];
+        };
       };
 
       # Build packages or images
@@ -197,9 +214,50 @@
       # MicroVM deployments managed by deploy-rs
       deploy = {
         nodes = {
-          kube-1 = mkDeployNode "kube-1";
-          kube-2 = mkDeployNode "kube-2";
-          kube-3 = mkDeployNode "kube-3";
+          kube-1 = {
+            hostname = kubeNodes.kube-1.ip;
+            sshUser = "root";
+            sshOpts = [
+              "-o"
+              "StrictHostKeyChecking=accept-new"
+            ];
+            autoRollback = true;
+            magicRollback = true;
+            profiles.system = {
+              user = "root";
+              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-1;
+            };
+          };
+
+          kube-2 = {
+            hostname = kubeNodes.kube-2.ip;
+            sshUser = "root";
+            sshOpts = [
+              "-o"
+              "StrictHostKeyChecking=accept-new"
+            ];
+            autoRollback = true;
+            magicRollback = true;
+            profiles.system = {
+              user = "root";
+              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-2;
+            };
+          };
+
+          kube-3 = {
+            hostname = kubeNodes.kube-3.ip;
+            sshUser = "root";
+            sshOpts = [
+              "-o"
+              "StrictHostKeyChecking=accept-new"
+            ];
+            autoRollback = true;
+            magicRollback = true;
+            profiles.system = {
+              user = "root";
+              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-3;
+            };
+          };
         };
       };
     };
