@@ -1,33 +1,19 @@
-{ lib, self, ... }:
+{
+  lib,
+  self,
+  ...
+}:
 let
   nodes = import ../guests/kube-nodes.nix;
 in
 {
-  sops.secrets.k3s_cluster_token.path = "/run/k3s-token/token";
+  sops.secrets.k3s_cluster_token = { };
 
-  microvm = {
-    autostart = lib.attrNames nodes;
-    vms = lib.genAttrs (lib.attrNames nodes) (_: {
-      flake = self;
-    });
-  };
-
-  systemd.services = lib.listToAttrs (
-    lib.concatMap (name: [
-      {
-        name = "microvm@${name}";
-        value.after = [ "sops-install-secrets.service" ];
-      }
-      {
-        name = "microvm-virtiofsd@${name}";
-        value.after = [ "sops-install-secrets.service" ];
-      }
-    ]) (lib.attrNames nodes)
-  );
+  microvm.vms = lib.genAttrs (lib.attrNames nodes) (_: {
+    flake = self;
+  });
 
   networking = {
-    useNetworkd = true;
-
     nat = {
       enable = true;
       internalInterfaces = [ "virbr0" ];
@@ -38,35 +24,58 @@ in
     );
   };
 
-  systemd.network = {
-    enable = true;
+  systemd = {
+    services =
+      lib.listToAttrs (
+        lib.concatMap (name: [
+          {
+            name = "microvm@${name}";
+            value.after = [ "stage-k3s-token.service" ];
+          }
+          {
+            name = "microvm-virtiofsd@${name}";
+            value.after = [ "stage-k3s-token.service" ];
+          }
+        ]) (lib.attrNames nodes)
+      )
+      // {
+        firewall.enable = lib.mkForce true;
 
-    netdevs.virbr0.netdevConfig = {
-      Name = "virbr0";
-      Kind = "bridge";
-    };
-
-    networks = {
-      "10-wan" = {
-        matchConfig.Name = [
-          "en*"
-          "eth*"
-        ];
-        networkConfig = {
-          DHCP = "ipv4";
-          IPv6AcceptRA = true;
+        stage-k3s-token = {
+          description = "Stage k3s cluster token for guest virtiofs";
+          wantedBy = [ "multi-user.target" ];
+          after = [ "sops-install-secrets.service" ];
+          before = lib.concatMap (name: [
+            "microvm@${name}.service"
+            "microvm-virtiofsd@${name}.service"
+          ]) (lib.attrNames nodes);
+          serviceConfig.Type = "oneshot";
+          script = ''
+            rm -f /run/k3s-token/token
+            install -D -m 0400 /run/secrets/k3s_cluster_token /run/k3s-token/token
+          '';
         };
       };
 
-      "20-microvm-bridge" = {
-        matchConfig.Name = "virbr0";
-        addresses = [ { Address = "10.0.0.1/24"; } ];
-        networkConfig.ConfigureWithoutCarrier = true;
+    network = {
+      enable = true;
+
+      netdevs.virbr0.netdevConfig = {
+        Name = "virbr0";
+        Kind = "bridge";
       };
 
-      "30-microvm-taps" = {
-        matchConfig.Name = "vm-*";
-        networkConfig.Bridge = "virbr0";
+      networks = {
+        "20-microvm-bridge" = {
+          matchConfig.Name = "virbr0";
+          addresses = [ { Address = "10.0.0.1/24"; } ];
+          networkConfig.ConfigureWithoutCarrier = true;
+        };
+
+        "30-microvm-taps" = {
+          matchConfig.Name = "vm-*";
+          networkConfig.Bridge = "virbr0";
+        };
       };
     };
   };

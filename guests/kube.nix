@@ -14,7 +14,6 @@ in
         type = "tap";
         id = "vm-${config.networking.hostName}";
         inherit (node) mac;
-        tap.vhost = true;
       }
     ];
 
@@ -48,7 +47,7 @@ in
   systemd.network = {
     enable = true;
     networks."20-lan" = {
-      matchConfig.Type = "ether";
+      matchConfig.Name = "en*";
       networkConfig = {
         Address = [ "${node.ip}/24" ];
         Gateway = "10.0.0.1";
