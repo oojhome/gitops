@@ -7,6 +7,7 @@
 {
   imports = [
     dotfiles.nixosModules.common
+    ../modules/comin.nix
     ../modules/secrets.nix
   ];
 
