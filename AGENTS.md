@@ -50,9 +50,10 @@ just commits         # conventional commit check for origin/main..HEAD
 - 3 microVMs on the `homelab` host running k3s (3 server nodes, embedded etcd) for learning Kubernetes HA. Base guest definitions, k3s server config, and deploy-rs nodes exist.
 - Microvm.nix (use `github:microvm-nix/microvm.nix`; no tagged releases — pin main in `flake.lock`).
 - Flux CD on k3s, manifests in a separate `oojhome/k8s` repo; SOPS/age for Kubernetes secrets.
+- Application model: OCI images built from `oojhome/containers` and Kubernetes manifests/Flux in `oojhome/k8s`; merging to `main` lets Flux reconcile. Do not use NixOS `containers.*` for cluster workloads — they are single-host only and k3s cannot schedule or replicate them. Stateless apps use replicated Deployments with spread/anti-affinity; stateful apps need shared storage and backups (local-path is single-node only); pets stay dedicated microVMs or host services.
 - Host-side pull-based deployment on bare metal (resolve `main` to a commit SHA, rebuild/switch, log) instead of a self-hosted Actions runner. Later the `ops` microVM can run `deploy-rs` for microVM guests; keep all GitHub workflows on GitHub-hosted runners.
 - Build per-host images in GitHub Actions using disko; publish release artifacts with checksums. Host SSH/age identity must be provisioned separately (TPM2, recovery USB, or offline backup).
-- Repos planned in `oojhome`: `gitops`, `k8s`, `containers`, `iac`, `docs`, `.github`. `containers` holds image *definitions/source*, not image binaries; built images go to GHCR/Zot.
+- Repos in `oojhome`: `gitops`, `k8s` (initial Flux layout), `docs`, `iac`, `.github` exist; `containers` is planned. `containers` holds image *definitions/source*, not image binaries; built images go to GHCR/Zot.
 - `iac` uses OpenTofu/Terraform for GitHub org settings/rulesets, Cloudflare DNS, and backup buckets.
 - NAS storage should live on the host (ZFS) unless a NAS microVM with passed-through disks is explicitly chosen. Offsite backups are required.
 - Media/game/mesh services are pets: dedicated microVMs or host services with persistent volumes, not Kubernetes HA workloads; Jellyfin GPU passthrough is a separate decision.
