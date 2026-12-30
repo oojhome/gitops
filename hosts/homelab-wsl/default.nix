@@ -6,7 +6,7 @@
 {
   imports = [
     ../base.nix
-    ../../modules/fullvm-host.nix
+    ../../modules/vm-host.nix
   ];
 
   # WSL manages eth0 and resolv.conf itself; only NAT VM traffic leaving eth0.

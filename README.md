@@ -9,8 +9,9 @@ The previous homelab configuration is preserved on the `archive` branch.
 - `.github/workflows/` — CI checks
 - `hosts/homelab/` — NixOS configuration for the future bare-metal homelab host
 - `hosts/homelab-wsl/` — NixOS-WSL configuration; currently hosts the `kube-1/2/3` QEMU VMs
-- `guests/` — VM topology and modules: `inventory.nix`, `base.nix`, `fullvm.nix`, `k3s.nix`, `k3s-bootstrap.nix`
-- `modules/` — shared NixOS modules (`secrets.nix`, `fullvm-host.nix`)
+- `guests/` — VM topology and modules: `inventory.nix`, `base.nix`, `vm.nix`, `k3s.nix`, `k3s-bootstrap.nix`
+- `modules/` — shared NixOS modules (`secrets.nix`, `vm-host.nix` and its local helper scripts)
+- `scripts/` — top-level/shared operational scripts used by `just` and CI
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
 - `flake.nix` — NixOS hosts, packages, dev shell, checks, formatter
 - `Justfile` — common tasks
