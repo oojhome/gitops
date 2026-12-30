@@ -5,12 +5,9 @@ in
 {
   sops.secrets.k3s_cluster_token.path = "/run/k3s-token/token";
 
-  microvm = {
-    autostart = lib.attrNames nodes;
-    vms = lib.genAttrs (lib.attrNames nodes) (_: {
-      flake = self;
-    });
-  };
+  microvm.vms = lib.genAttrs (lib.attrNames nodes) (_: {
+    flake = self;
+  });
 
   systemd.services = lib.listToAttrs (
     lib.concatMap (name: [
@@ -26,8 +23,6 @@ in
   );
 
   networking = {
-    useNetworkd = true;
-
     nat = {
       enable = true;
       internalInterfaces = [ "virbr0" ];
@@ -47,17 +42,6 @@ in
     };
 
     networks = {
-      "10-wan" = {
-        matchConfig.Name = [
-          "en*"
-          "eth*"
-        ];
-        networkConfig = {
-          DHCP = "ipv4";
-          IPv6AcceptRA = true;
-        };
-      };
-
       "20-microvm-bridge" = {
         matchConfig.Name = "virbr0";
         addresses = [ { Address = "10.0.0.1/24"; } ];

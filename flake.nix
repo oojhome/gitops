@@ -104,6 +104,7 @@
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
+            microvm.nixosModules.host
             wsl.nixosModules.default
             ./hosts/homelab-wsl
           ];
