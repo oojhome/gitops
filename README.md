@@ -27,6 +27,7 @@ Run inside the dev shell (`nix develop`):
 | `just check` | Validate flake syntax/inputs/outputs |
 | `just test` | Run `check` + `lint` |
 | `just commits` | Check commit messages follow Conventional Commits |
+| `just edit-secrets` | Edit encrypted host secrets with SOPS (uses `~/.ssh/id_ed25519`) |
 | `just switch <host>` | Manually switch the current machine to a host (`homelab` or `homelab-wsl`); bootstrap/recovery only, prompts for confirmation |
 | `just update` | Update `flake.lock` |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
@@ -82,19 +83,17 @@ Planned for bare metal: a host-side pull-based update loop (NixOS `system.autoUp
 
 ## Secrets
 
-Host secrets are managed with `sops-nix` and encrypted in `secrets/homelab.yaml` using SOPS/age. `.sops.yaml` lists two age recipients:
+Host secrets are managed with `sops-nix` and encrypted in `secrets/homelab.yaml` using SOPS's native SSH-key age support. `.sops.yaml` lists raw SSH public-key recipients:
 
-- the homelab host SSH Ed25519 key (`ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`) for decryption on the host;
-- the admin user's SSH Ed25519 key (`ssh-to-age < ~/.ssh/id_ed25519.pub`) for editing secrets locally.
+- the homelab host SSH Ed25519 key (`/etc/ssh/ssh_host_ed25519_key.pub`) for decryption on the host;
+- the admin user's SSH Ed25519 key (`~/.ssh/id_ed25519.pub`) for editing secrets locally.
 
-The host decrypts via `/etc/ssh/ssh_host_ed25519_key` (`sops.age.sshKeyPaths` in `modules/secrets.nix`); there is no separate `/var/lib/sops-nix` key. The host SSH key is therefore a bootstrap identity: back it up/provision it separately and never bake it into images.
+The host decrypts via `sops.age.sshKeyFile = "/etc/ssh/ssh_host_ed25519_key"` in `modules/secrets.nix`; there is no key conversion and no `/var/lib/sops-nix` key. The host SSH key is therefore a bootstrap identity: back it up/provision it separately and never bake it into images.
 
-To edit secrets, convert your local SSH key to an age key once, then use `sops` from the dev shell:
+To edit secrets, run SOPS from the dev shell; it uses `~/.ssh/id_ed25519` automatically:
 
 ```sh
-mkdir -p ~/.config/sops/age
-nix develop . --command bash -c 'ssh-to-age -private-key -i ~/.ssh/id_ed25519 > ~/.config/sops/age/keys.txt'
-nix develop . --command sops secrets/homelab.yaml
+nix develop . --command just edit-secrets
 ```
 
 ## Conventions

@@ -177,7 +177,6 @@
             nix-tree
             nixfmt-tree
             sops
-            ssh-to-age
             statix
           ])
           ++ gitHooks.enabledPackages;
