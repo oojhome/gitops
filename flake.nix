@@ -24,11 +24,6 @@
       flake = false;
     };
 
-    microvm = {
-      url = "github:microvm-nix/microvm.nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     openwrt-imagebuilder.url = "github:astro/nix-openwrt-imagebuilder";
 
     sops-nix = {
@@ -49,7 +44,6 @@
       deploy-rs,
       dotfiles,
       git-hooks,
-      microvm,
       openwrt-imagebuilder,
       sops-nix,
       wsl,
@@ -94,7 +88,6 @@
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
             ./hosts/homelab
-            microvm.nixosModules.host
           ]
           ++ nixpkgs.lib.optionals (builtins.pathExists homelabHardware) [ homelabHardware ]
           ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ];
@@ -113,7 +106,6 @@
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
-            microvm.nixosModules.host
             wsl.nixosModules.default
             ./hosts/homelab-wsl
           ];
@@ -127,9 +119,11 @@
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
-            microvm.nixosModules.microvm
+            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
+            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
             ./guests/base.nix
-            ./guests/microvm.nix
+            ./guests/fullvm.nix
+            ./modules/secrets.nix
             ./guests/k3s.nix
             ./guests/k3s-bootstrap.nix
             { networking.hostName = "kube-1"; }
@@ -144,9 +138,11 @@
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
-            microvm.nixosModules.microvm
+            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
+            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
             ./guests/base.nix
-            ./guests/microvm.nix
+            ./guests/fullvm.nix
+            ./modules/secrets.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-2"; }
           ];
@@ -160,9 +156,11 @@
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
             sops-nix.nixosModules.sops
-            microvm.nixosModules.microvm
+            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
+            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
             ./guests/base.nix
-            ./guests/microvm.nix
+            ./guests/fullvm.nix
+            ./modules/secrets.nix
             ./guests/k3s.nix
             { networking.hostName = "kube-3"; }
           ];
@@ -176,6 +174,7 @@
           modules = [
             "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
             "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
+            ./guests/base.nix
             ./guests/fullvm.nix
             { networking.hostName = "ops"; }
           ];
@@ -226,7 +225,7 @@
       formatter.${system} = pkgs.nixfmt-tree;
     }
     // {
-      # MicroVM deployments managed by deploy-rs
+      # Full VM deployments managed by deploy-rs
       deploy = {
         nodes = {
           kube-1 = {
@@ -275,7 +274,7 @@
           };
 
           ops = {
-            hostname = inventory.vms.ops.ip;
+            hostname = inventory.nodes.ops.ip;
             sshUser = "root";
             sshOpts = [
               "-o"

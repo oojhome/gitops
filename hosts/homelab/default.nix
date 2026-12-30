@@ -1,7 +1,6 @@
 {
   imports = [
     ../base.nix
-    ../../modules/microvm-host.nix
     ../../modules/fullvm-host.nix
   ];
 
