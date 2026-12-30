@@ -11,6 +11,7 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 - This repo is Linux/NixOS only. Do not add macOS targets or CI runners.
 - Commits must follow Conventional Commits. The repo uses `git-hooks.nix`; entering `nix develop` installs `nixfmt`, `statix`, `deadnix`, and the commit-msg hook.
 - In the `oojhome` org, `main` is protected: changes go through PRs with required checks and no direct pushes. Use conventional PR titles and squash merges.
+- Do not deploy manually except for bootstrap or recovery. `just switch <host>` warns and requires confirmation; all changes should go through a PR. There is no self-hosted GitHub Actions runner because the repo is public; bare-metal auto-deploy will be host-side pull-based.
 - Never commit plaintext secrets. Host secrets are handled by NixOS secret tooling (currently leaning towards `sops-nix` + SOPS/age; `agenix` was considered for DX). Kubernetes secrets will use SOPS/age with Flux. CI must never decrypt secrets.
 - Do not bake decrypted secrets or long-lived private keys into CI-built disk images.
 
@@ -18,15 +19,15 @@ See `docs/architecture.md` for the full planned architecture and decisions.
 
 - `hosts/homelab` is the bare-metal NixOS host based on the `dotfiles` flake's `nixosModules.common` and `homeManagerModules.default`. It creates user `ooj` with `initialPassword = "password"`, enables SSH, nix-ld, containers, and home-manager CLI config.
 - `hosts/homelab-wsl` imports `hosts/homelab` and the NixOS-WSL module for the current WSL phase. Never switch the WSL machine to plain `homelab` — that removes `/etc/wsl.conf`, systemd-in-WSL, WSL networking, and breaks the distro. Use `just switch homelab-wsl` until bare metal.
-- `just switch <host>` copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` on first run and then runs `nh os switch .#<host>`.
+- `just switch <host>` warns and prompts for confirmation, copies `/etc/nixos/hardware-configuration.nix` into `hosts/<host>/` on first run, and then runs `nh os switch .#<host>`. The internal `_switch` recipe is the unprompted primitive reserved for future automation.
 - `img/linksys-mx2000` is an OpenWrt image build. Its package evaluation currently fails on Linux due to an IFD issue in `nix-openwrt-imagebuilder`; `just check` and CI skip evaluating that package for now. `just build openwrt` is still present.
 - `deploy-rs` is wired as a flake input and `checks` include `deployChecks`, but `deploy.nodes` is still empty.
-- `.github/workflows/checks.yml` runs lint/format checks and commit-message checks on Linux; it does not yet build images or deploy.
+- `.github/workflows/checks.yml` runs lint/format checks and commit-message checks on GitHub-hosted Linux runners; it does not yet build images or deploy. There is no deploy workflow.
 - `AGENTS.md` and `docs/architecture.md` were added to preserve context for new OpenCode sessions on other machines.
 - `oojhome/.github` holds the org profile + reusable `nix-checks` and `conventional-commits` workflows.
 - `oojhome/iac` (OpenTofu) manages repo settings and rulesets for `.github`, `gitops`, and `iac`. `oojhome` is on GitHub Free, so rulesets only work on public repos: all three are public. Do not commit plaintext secrets.
 - `main` protection on `gitops` requires PRs + `checks`/`commits` status checks (0 required approvals because solo org); `.github` and `iac` require PRs. Use a branch + PR for changes, not direct pushes.
-- Merging to `main` triggers the `Deploy` workflow (`just deploy`) on the self-hosted `homelab` runner. It is gated behind the `HOMELAB_DEPLOY_ENABLED` repository variable until a runner is registered. `just deploy` auto-detects WSL vs bare metal.
+- Merging to `main` does not deploy automatically yet. The `Deploy` workflow and self-hosted runner were removed because a public repo exposes the host to untrusted workflow code. WSL uses guarded manual `just switch homelab-wsl`; planned bare-metal deployment is a host-side pull loop (resolve `main` to a SHA, rebuild/switch, log) with `deploy-rs` for microVM guests later.
 
 ## Commands
 
@@ -36,7 +37,7 @@ just check           # evaluates homelab config and dev shell
 just lint            # statix + deadnix
 just format          # treefmt
 just test            # check + lint
-just switch homelab  # switch local host
+just switch homelab  # manually switch local host (prompts; bootstrap/recovery only)
 just build openwrt   # build OpenWrt image
 just commits         # conventional commit check for origin/main..HEAD
 ```
@@ -46,7 +47,7 @@ just commits         # conventional commit check for origin/main..HEAD
 - 3 microVMs on the `homelab` host running k3s (3 server nodes, embedded etcd) for learning Kubernetes HA.
 - Microvm.nix (use `github:microvm-nix/microvm.nix`; no tagged releases — pin main in `flake.lock`).
 - Flux CD on k3s, manifests in a separate `oojhome/k8s` repo; SOPS/age for Kubernetes secrets.
-- Self-hosted GitHub Actions runner in an `ops` microVM for deployments on `main` only. Never run untrusted PRs on it.
+- Host-side pull-based deployment on bare metal (resolve `main` to a commit SHA, rebuild/switch, log) instead of a self-hosted Actions runner. Later the `ops` microVM can run `deploy-rs` for microVM guests; keep all GitHub workflows on GitHub-hosted runners.
 - Build per-host images in GitHub Actions using disko; publish release artifacts with checksums. Host SSH/age identity must be provisioned separately (TPM2, recovery USB, or offline backup).
 - Repos planned in `oojhome`: `gitops`, `k8s`, `containers`, `iac`, `docs`, `.github`. `containers` holds image *definitions/source*, not image binaries; built images go to GHCR/Zot.
 - `iac` uses OpenTofu/Terraform for GitHub org settings/rulesets, Cloudflare DNS, and backup buckets.
