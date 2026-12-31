@@ -5,7 +5,7 @@
 - Declarative, reproducible NixOS host and guest definitions.
 - GitOps workflow in the `oojhome` GitHub org: PRs only, PR checks, protected `main`, conventional commits.
 - Fast recovery: per-host disk images built in CI, plus deploy-rs for day-to-day VM updates.
-- Kubernetes HA learning lab: 3 full QEMU VMs running k3s with embedded etcd.
+- Kubernetes HA learning lab: 3 QEMU VMs running k3s with embedded etcd.
 - Proper secret management: encrypted secrets in git, never decrypted in CI.
 - Move from the current NixOS-WSL/bootstrap environment to bare metal without a manual install process.
 
@@ -24,14 +24,14 @@
 
 ## Compute topology
 
-Start with the `homelab` physical host (hypervisor) and small full QEMU VMs for k3s:
+Start with the `homelab` physical host (hypervisor) and small QEMU VMs for k3s:
 
-- `kube-1`, `kube-2`, `kube-3`: full QEMU VMs running k3s server nodes with embedded etcd, combined control-plane/worker
+- `kube-1`, `kube-2`, `kube-3`: QEMU VMs running k3s server nodes with embedded etcd, combined control-plane/worker
 - `nas` (later): ZFS/Samba/NFS; consider host ZFS instead given weak hardware
 - `media` (later): Jellyfin + *arr; iGPU passthrough decision needed
 - `game` (later): Minecraft; persistent world volume
 - `mesh` (later): NetBird control plane
-- dev VMs: ephemeral full VMs for learning/experiments
+- dev VMs: ephemeral VMs for learning/experiments
 
 Three VMs on one host is a Kubernetes HA *lab* (etcd quorum, drains, upgrades), not true HA against physical host failure. Stateless apps can be replicated; stateful pets get one instance plus backups unless a specific HA setup is worth it.
 
@@ -39,7 +39,7 @@ The current host is `homelab-wsl` (NixOS-WSL) and it hosts VMs `kube-1/2/3`; the
 
 ## Virtualization
 
-Use full QEMU VMs (`q35` + OVMF UEFI, qcow2 root disks) with `deploy-rs` as the guest update mechanism. The host builds base NixOS disk images and runs each VM from a persistent writable disk under `/var/lib/vms/<name>/`; host switches update base images but do not restart running VMs (`restartIfChanged = false`). `deploy-rs` owns guest NixOS closures with magic rollback. Kernel updates require a controlled VM reboot (rolling for k3s). Per-guest `sops-nix` decrypts the k3s token using each guest's own SSH host key.
+Use QEMU VMs (`q35` + OVMF UEFI, qcow2 root disks) with `deploy-rs` as the guest update mechanism. The host builds base NixOS disk images and runs each VM from a persistent writable disk under `/var/lib/vms/<name>/`; host switches update base images but do not restart running VMs (`restartIfChanged = false`). `deploy-rs` owns guest NixOS closures with magic rollback. Kernel updates require a controlled VM reboot (rolling for k3s). Per-guest `sops-nix` decrypts the k3s token using each guest's own SSH host key.
 
 ## Application deployment model
 
@@ -51,7 +51,7 @@ Scheduled applications run on k3s as OCI containers:
 
 NixOS `containers.<name>` (systemd-nspawn) is **not** used for cluster workloads: it is tied to one host's NixOS config, and k3s cannot schedule or replicate it across nodes. It is only an option for simple single-host services.
 
-HA expectations: stateless apps use replicated Deployments (2+ replicas) with topology spread/anti-affinity. Stateful apps need shared storage and backups; k3s local-path volumes are single-node only. Start with local-path for single-replica services; add shared storage (NFS/Longhorn) before calling stateful apps HA. Three full VMs on one physical host provide lab-level HA, not physical-host-failure HA. Pets (media/game/mesh/NAS) remain dedicated VMs or host services.
+HA expectations: stateless apps use replicated Deployments (2+ replicas) with topology spread/anti-affinity. Stateful apps need shared storage and backups; k3s local-path volumes are single-node only. Start with local-path for single-replica services; add shared storage (NFS/Longhorn) before calling stateful apps HA. Three VMs on one physical host provide lab-level HA, not physical-host-failure HA. Pets (media/game/mesh/NAS) remain dedicated VMs or host services.
 
 ## Deployments and CI/CD
 
