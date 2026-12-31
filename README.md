@@ -8,7 +8,7 @@ The previous homelab configuration is preserved on the `archive` branch.
 
 - `.github/workflows/` — CI checks
 - `hosts/homelab/` — NixOS configuration for the future bare-metal homelab host
-- `hosts/homelab-wsl/` — NixOS-WSL configuration; currently hosts the `kube-1/2/3` and `ops` QEMU VMs
+- `hosts/homelab-wsl/` — NixOS-WSL configuration; currently hosts the `kube-1/2/3` QEMU VMs
 - `guests/` — VM topology and modules: `inventory.nix`, `base.nix`, `fullvm.nix`, `k3s.nix`, `k3s-bootstrap.nix`
 - `modules/` — shared NixOS modules (`secrets.nix`, `fullvm-host.nix`)
 - `img/linksys-mx2000/` — OpenWrt image definition for the Linksys MX2000
@@ -34,7 +34,7 @@ Run inside the dev shell (`nix develop`):
 | `just switch <host>` | Manually switch the current machine to a host (`homelab` or `homelab-wsl`); bootstrap/recovery only, prompts for confirmation |
 | `just update` | Update `flake.lock` inputs other than the pinned `k8s` bootstrap snapshot |
 | `just update-k8s` | Refresh the pinned `k8s` Flux bootstrap manifests in `flake.lock` |
-| `just deploy <target>` | Deploy a VM with `deploy-rs` (e.g. `just deploy kube-1` or `just deploy ops`) |
+| `just deploy <target>` | Deploy a VM with `deploy-rs` (e.g. `just deploy kube-1`) |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
 
@@ -109,7 +109,7 @@ Run inside the dev shell (`nix develop`):
 
 There is no self-hosted GitHub Actions runner. All workflows use GitHub-hosted runners; a self-hosted runner on this public repository would expose the homelab host to untrusted workflow code.
 
-The current `homelab-wsl` host runs four full QEMU VMs: `kube-1/2/3` for k3s and `ops`. Each VM has its own writable disk and Nix store. NixOS changes to the host itself are applied manually with `just switch homelab-wsl` (warning + confirmation; bootstrap/recovery only). `just bootstrap` wraps that switch and waits for the existing cluster to come up.
+The current `homelab-wsl` host runs three QEMU VMs: `kube-1/2/3` for k3s. Each VM has its own writable disk and Nix store. NixOS changes to the host itself are applied manually with `just switch homelab-wsl` (warning + confirmation; bootstrap/recovery only). `just bootstrap` wraps that switch and waits for the existing cluster to come up.
 
 The host owns VM disks, networking, and base images, but does not restart running VMs on host switch (`restartIfChanged = false`). Guest NixOS updates are deployed with `deploy-rs`:
 
@@ -117,14 +117,13 @@ The host owns VM disks, networking, and base images, but does not restart runnin
 just deploy kube-1
 just deploy kube-2
 just deploy kube-3
-just deploy ops
 ```
 
 Deleting a VM's state directory under `/var/lib/vms/<name>/` resets it from the current base image on the next start; its generated SSH host key changes, so re-enroll it in `.sops.yaml` if it is a k3s node.
 
 Kubernetes apps are GitOps: images are built by `oojhome/containers` and pushed to GHCR, manifests live in `oojhome/k8s`, and Flux reconciles `clusters/homelab/apps` on `main`. Flux bootstrap is automatic: `kube-1` applies the Flux manifests pinned by the `k8s` flake input on every boot, waits for the Flux CRDs, and then applies the sync objects. Flux does not manage `flux-system`, so there is only one owner. To upgrade Flux, update `gotk-components.yaml` in `k8s`, merge it, run `just update-k8s`, and switch the host. See `oojhome/k8s/README.md`.
 
-Planned for bare metal: a host-side pull-based update loop (NixOS `system.autoUpgrade` or a systemd timer) that resolves `main` to a commit SHA, rebuilds and switches, logs the deployed SHA, and does not reboot automatically. The full `ops` VM can run `deploy-rs` for the cluster VMs later. `just switch <host>` remains the manual bootstrap/recovery path.
+Planned for bare metal: a host-side pull-based update loop (NixOS `system.autoUpgrade` or a systemd timer) that resolves `main` to a commit SHA, rebuilds and switches, logs the deployed SHA, and does not reboot automatically. `just switch <host>` remains the manual bootstrap/recovery path.
 
 ## Secrets
 
