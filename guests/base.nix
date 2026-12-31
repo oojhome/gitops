@@ -6,6 +6,8 @@
 {
   imports = [ ../modules/comin.nix ];
 
+  environment.etc."homelab-comin-test".text = "ok";
+
   system.stateVersion = "26.11";
   time.timeZone = "UTC";
 
