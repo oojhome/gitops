@@ -80,6 +80,10 @@ in
                   RestartSec = "5s";
                   StateDirectory = "vms/${name}";
                   StateDirectoryMode = "0750";
+                  CPUQuota = "150%";
+                  CPUWeight = 50;
+                  IOWeight = 50;
+                  MemoryHigh = "2800M";
                   ExecStartPre = "${lib.getExe prepareDisk} ${image} ${vmDir} ${ovmf.variables}";
                   ExecStart = lib.concatStringsSep " " [
                     qemu
