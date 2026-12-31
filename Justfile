@@ -10,6 +10,7 @@ format:
 lint:
     statix check
     deadnix --fail .
+    shellcheck scripts/*.sh
 
 # Validate flake outputs (skip OpenWrt package until its evaluation is fixed)
 check:

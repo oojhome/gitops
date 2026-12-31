@@ -195,6 +195,7 @@
             nix-tree
             nixfmt-tree
             openssh
+            shellcheck
             sops
             statix
           ])
