@@ -22,4 +22,7 @@
     defaultUser = username;
     wslConf.network.generateHosts = false;
   };
+
+  # The WSL host's networking.hostName is "homelab"; comin needs the flake attr.
+  services.comin.hostname = "homelab-wsl";
 }

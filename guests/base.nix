@@ -4,6 +4,8 @@
   ...
 }:
 {
+  imports = [ ../modules/comin.nix ];
+
   system.stateVersion = "26.11";
   time.timeZone = "UTC";
 

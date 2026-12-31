@@ -46,7 +46,7 @@ bootstrap:
 
 # Update flake.lock dependencies other than the pinned k8s bootstrap snapshot
 update:
-    nix flake update nixpkgs deploy-rs dotfiles git-hooks openwrt-imagebuilder sops-nix wsl
+    nix flake update nixpkgs comin deploy-rs dotfiles git-hooks openwrt-imagebuilder sops-nix wsl
 
 # Refresh the k8s bootstrap manifest snapshot in flake.lock
 update-k8s:
