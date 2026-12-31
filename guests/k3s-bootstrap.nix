@@ -14,6 +14,10 @@ let
   };
 in
 {
+  sops.secrets.flux_sops_age_key = {
+    restartUnits = [ "k3s-flux-bootstrap.service" ];
+  };
+
   systemd.services.k3s-flux-bootstrap = {
     description = "Apply pinned Flux bootstrap manifests";
     after = [ "k3s.service" ];

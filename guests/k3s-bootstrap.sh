@@ -11,9 +11,16 @@ wait_for_api() {
   return 1
 }
 
+apply_sops_age_secret() {
+  k3s kubectl -n flux-system create secret generic sops-age \
+    --from-file=age.agekey=/run/secrets/flux_sops_age_key \
+    --dry-run=client -o yaml | k3s kubectl apply -f -
+}
+
 apply_flux() {
   k3s kubectl apply --server-side --field-manager=homelab-bootstrap --request-timeout=30s -f "${flux_dir}/gotk-components.yaml" &&
     k3s kubectl wait --for=condition=Established --timeout=60s crd/gitrepositories.source.toolkit.fluxcd.io crd/kustomizations.kustomize.toolkit.fluxcd.io &&
+    apply_sops_age_secret &&
     k3s kubectl apply --server-side --field-manager=homelab-bootstrap --request-timeout=30s -f "${flux_dir}/gotk-sync.yaml"
 }
 

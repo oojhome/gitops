@@ -151,6 +151,8 @@ Host and guest secrets are managed with `sops-nix` and encrypted in `secrets/hom
 
 comin reads the public `gitops` repo over HTTPS and needs no Git credentials. If the repo is ever made private, configure the remote `auth.access_token_path` with a `sops-nix` secret path; never commit a token.
 
+`secrets/homelab.yaml` also holds `flux_sops_age_key`, the cluster age key used by Flux to decrypt SOPS-encrypted Kubernetes secrets. `kube-1`'s bootstrap service writes it to the `flux-system/sops-age` Secret; the matching public recipient is in the `k8s` repo's `.sops.yaml`.
+
 The admin key can decrypt every secret and rekey recipients, so back it up offline. Guest host keys persist on their VM disks; resetting a VM disk generates a new key, so add the new public key to `.sops.yaml` and run `sops updatekeys secrets/homelab.yaml`, then deploy the VM. Never bake private keys into images.
 
 To edit secrets, run SOPS from the dev shell; it uses `~/.ssh/id_ed25519` automatically:
