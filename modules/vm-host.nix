@@ -44,15 +44,15 @@ in
           in
           [
             {
-              name = "fullvm-${name}";
+              name = "vm-${name}";
               value = {
-                description = "Full VM '${name}'";
+                description = "VM '${name}'";
                 wantedBy = [ "multi-user.target" ];
                 after = [
-                  "fullvm-tap-${name}.service"
+                  "vm-tap-${name}.service"
                   "systemd-networkd.service"
                 ];
-                requires = [ "fullvm-tap-${name}.service" ];
+                requires = [ "vm-tap-${name}.service" ];
                 # deploy-rs owns guest updates; host switches must not reboot the VM.
                 restartIfChanged = false;
                 serviceConfig = {
@@ -92,12 +92,12 @@ in
             }
 
             {
-              name = "fullvm-tap-${name}";
+              name = "vm-tap-${name}";
               value = {
-                description = "Tap interface for full VM '${name}'";
+                description = "Tap interface for VM '${name}'";
                 wantedBy = [ "multi-user.target" ];
-                before = [ "fullvm-${name}.service" ];
-                partOf = [ "fullvm-${name}.service" ];
+                before = [ "vm-${name}.service" ];
+                partOf = [ "vm-${name}.service" ];
                 after = [ "systemd-networkd.service" ];
                 serviceConfig = {
                   Type = "oneshot";
