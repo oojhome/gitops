@@ -13,7 +13,7 @@
       ip = "10.0.0.11";
       mac = "02:00:00:00:00:11";
       vcpu = 2;
-      mem = 1536;
+      mem = 2560;
       diskSize = 8192;
       bootstrap = true;
     };
@@ -21,7 +21,7 @@
       ip = "10.0.0.12";
       mac = "02:00:00:00:00:12";
       vcpu = 2;
-      mem = 1536;
+      mem = 2560;
       diskSize = 8192;
       bootstrap = false;
     };
@@ -29,7 +29,7 @@
       ip = "10.0.0.13";
       mac = "02:00:00:00:00:13";
       vcpu = 2;
-      mem = 1536;
+      mem = 2560;
       diskSize = 8192;
       bootstrap = false;
     };
