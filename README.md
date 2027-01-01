@@ -82,7 +82,12 @@ Run inside the dev shell (`nix develop`):
    nix develop
    ```
 
-4. Start the host and its VMs:
+4. Before the first switch, prepare host identity and access:
+
+   - The host's static hostname must already be `homelab-wsl`, because `just switch` refuses any other hostname. On a fresh NixOS-WSL box, set it with `sudo hostnamectl set-hostname homelab-wsl` (or ensure the existing NixOS-WSL host configuration sets `networking.hostName = "homelab-wsl"`).
+   - Restore the existing admin private key to `~/.ssh/id_ed25519` (mode `600`) from offline backup before guest key collection, SOPS rekeying, or bootstrap. It must match `adminKey` in `flake.nix` and the `&admin` recipient in `.sops.yaml`.
+
+5. Start the host and its VMs:
 
    ```sh
    just switch
@@ -90,7 +95,7 @@ Run inside the dev shell (`nix develop`):
 
    `just switch` prompts for confirmation. The host has no default password (`initialPassword` is not set); log in as `ooj` with the admin SSH key from `flake.nix`, or use the WSL default user from Windows. OpenSSH sets `PermitRootLogin = "prohibit-password"` and `PasswordAuthentication = false`; user `ooj` gets `adminKey` as an authorized key, and `security.sudo.wheelNeedsPassword = false` makes passwordless wheel sudo explicit so admin-key-only access does not lock out administration.
 
-5. On a fresh cluster, the new k3s VMs generate their own SSH host keys, so they cannot decrypt the k3s token until those keys are enrolled in SOPS:
+6. On a fresh cluster, the new k3s VMs generate their own SSH host keys, so they cannot decrypt the k3s token until those keys are enrolled in SOPS:
 
    ```sh
    for h in kube-1 kube-2 kube-3; do
@@ -107,9 +112,9 @@ Run inside the dev shell (`nix develop`):
 
    Commit the updated `.sops.yaml` and `secrets/homelab.yaml` through the normal PR flow. comin on each guest picks up the new closure; no deploy step is required.
 
-6. Fresh-cluster order matters: `just bootstrap` waits for exactly the `homelab.guests` count of Ready nodes and Flux, so it times out if run before the guest host keys are enrolled and comin has applied the updated secret. Start with `just switch`, enroll the keys, merge that PR, wait for comin/cluster formation, then use `just kubeconfig`, `just status`, or `just bootstrap` on the already-keyed cluster.
+7. Fresh-cluster order matters: `just bootstrap` waits for exactly the `homelab.guests` count of Ready nodes and Flux, so it times out if run before the guest host keys are enrolled and comin has applied the updated secret. Start with `just switch`, enroll the keys, merge that PR, wait for comin/cluster formation, then use `just kubeconfig`, `just status`, or `just bootstrap` on the already-keyed cluster.
 
-7. Refresh kubeconfig and inspect:
+8. Refresh kubeconfig and inspect:
 
    ```sh
    just kubeconfig
@@ -157,10 +162,49 @@ This requires `root@kube-1` to be reachable over the local bridge. The VMs run `
 
   Verify the new unit definition is active after host comin has applied the merge. Restarting a VM reboots the guest and briefly removes one etcd member; never restart all k3s servers at once. Keep the server count odd for etcd quorum; even server counts do not improve failure tolerance.
 - `diskSize` only affects newly built base images. Existing `/var/lib/vms/<name>/disk.qcow2` files are never resized or replaced; applying a new `diskSize` requires stopping the VM and resetting its state (destructive, see below).
-- Resetting a VM is destructive and is only a normal recovery path for joiners `kube-2` and `kube-3`. To reset a joiner, stop `vm-<name>.service` on the host, remove `/var/lib/vms/<name>/` (both `disk.qcow2` and `efi-vars.fd`), start `vm-<name>.service`, replace that guest's `.sops.yaml` anchor with its new SSH host key, run `sops updatekeys --yes secrets/homelab.yaml`, and merge; comin on the fresh guest then joins `kube-1` using its configured `serverAddr`. Verify the node becomes Ready before touching another member.
-- Do not reset `kube-1` standalone. `kube-1` has `clusterInit = true` and no `serverAddr`; wiping its disk starts a fresh embedded-etcd cluster and breaks `kube-2`/`kube-3`. Recover `kube-1` either by restoring an etcd snapshot with `k3s server --cluster-reset --cluster-reset-restore-path <snapshot>` (no automated etcd backup exists yet, so snapshot availability is not guaranteed), or by rebuilding all three nodes together: stop all VM services, remove all three `/var/lib/vms/kube-*` state directories, collect the new SSH host keys, replace all three `.sops.yaml` anchors (not append duplicates), run `sops updatekeys --yes secrets/homelab.yaml`, start `kube-1` first and wait for it before starting `kube-2` and `kube-3`, then verify nodes, Flux, and workloads.
-- When removing a node, remove it from etcd before tearing down, update the config and `.sops.yaml` (remove its anchor/reference and rekey), and after the host switch remove the stale `/var/lib/vms/<name>/` state directory so it is not left on disk.
-- Resource values are per guest in `homelab.vm`. The current kube nodes use `cpuQuota = 150`, `cpuWeight`/`ioWeight = 50` in the unit, and `memoryHigh = 2800` MiB. `MemoryHigh` is a soft throttle, not a hard kill limit, to leave CPU/RAM for the WSL host and Windows. Do not rely on fixed global values when adding nodes.
+- Resetting a VM is destructive and is only a normal recovery path for joiners `kube-2` and `kube-3`. Reset one joiner at a time only after confirming the other two servers are healthy, and never start a replacement while its old Kubernetes Node or old embedded-etcd member remains:
+  1. On the host, stop the VM service and verify it is inactive before deleting any files:
+
+     ```sh
+     sudo systemctl stop vm-kube-2.service
+     systemctl is-active vm-kube-2.service
+     ```
+
+     `is-active` must report `inactive` before continuing.
+  2. Remove the old Kubernetes Node from a surviving server context:
+
+     ```sh
+     export KUBECONFIG="$HOME/.kube/homelab.yaml"
+     kubectl delete node kube-2
+     ```
+
+     K3s normally removes the Node's etcd member when the Node object is deleted. On a surviving server (for example `kube-3`), verify the embedded-etcd member list before starting the replacement. `etcdctl` is not bundled by k3s in this repo; provide a matching `etcdctl` on the surviving server and use the k3s etcd certificates:
+
+     ```sh
+     etcdctl --endpoints=https://127.0.0.1:2379 \
+       --cacert=/var/lib/rancher/k3s/server/tls/etcd/server-ca.crt \
+       --cert=/var/lib/rancher/k3s/server/tls/etcd/client.crt \
+       --key=/var/lib/rancher/k3s/server/tls/etcd/client.key \
+       member list
+     ```
+
+     If the old `kube-2` member is still listed, remove it with the same connection flags using `member remove <member-id>` (official k3s/etcd member removal), then repeat `member list` to verify only the remaining healthy servers remain. If unsure, follow the official k3s docs at https://docs.k3s.io/datastore/ha-embedded and https://docs.k3s.io/datastore/backup-restore before proceeding. Do not start the fresh joiner until the stale member is gone.
+  3. With the VM still stopped, delete its state directory so both disk and EFI vars are regenerated from the current base image: `sudo rm -rf /var/lib/vms/kube-2`.
+  4. Start `sudo systemctl start vm-kube-2.service`. The fresh guest generates a new SSH host key; comin/k3s may fail until it is rekeyed.
+  5. Clear stale known-hosts entries (`ssh-keygen -R kube-2` and `ssh-keygen -R 10.0.0.12`), read the new guest host key, replace the existing `&kube-2` anchor value in `.sops.yaml` (do not append duplicate anchors; the `key_groups` reference stays), run `sops updatekeys --yes secrets/homelab.yaml`, and merge the PR. Comin applies the updated secret and k3s joins `kube-1` using its configured `serverAddr`.
+  6. Verify `kubectl get nodes`, verify the etcd member list shows three healthy members again, and verify Flux and workloads are healthy before touching another server.
+- Do not reset `kube-1` standalone. `kube-1` has `clusterInit = true` and no `serverAddr`; wiping its disk starts a fresh embedded-etcd cluster and breaks `kube-2`/`kube-3`.
+  - There is no tested in-repo snapshot restore runbook yet. K3s default local snapshots live under `/var/lib/rancher/k3s/server/db/snapshots` on the guest disk; they are not a backup, they are lost with the VM disk, and no off-host backup is configured. If restoring from an embedded-etcd snapshot, use the complete official k3s backup/restore procedure end-to-end, including coordinated stopping of all servers, token handling, restoring on `kube-1` with `--cluster-reset --cluster-reset-restore-path`, and peer state handling for the other servers. See https://docs.k3s.io/datastore/backup-restore and https://docs.k3s.io/datastore/ha-embedded. Do not improvise a partial restore from this repo.
+  - The documented fallback for a lost `kube-1` is rebuilding all three nodes together:
+    1. Stop all three VM services on the host and verify each reports `inactive`: `sudo systemctl stop vm-kube-1.service vm-kube-2.service vm-kube-3.service`, then `systemctl is-active vm-kube-1.service vm-kube-2.service vm-kube-3.service`.
+    2. Remove all three state directories `/var/lib/vms/kube-1`, `/var/lib/vms/kube-2`, and `/var/lib/vms/kube-3` while all VMs are stopped. This destroys all etcd data and old SSH host keys.
+    3. Start each VM briefly so the fresh image generates its new SSH host key; collect `root@kube-1`, `root@kube-2`, and `root@kube-3` keys. During this window comin/k3s may fail or retry because the new keys cannot decrypt the old secrets; sshd is still available.
+    4. Stop all three VM services again after collecting the keys.
+    5. Replace the values of the existing `&kube-1`, `&kube-2`, and `&kube-3` anchors in `.sops.yaml` (do not append duplicates), run `sops updatekeys --yes secrets/homelab.yaml`, clear stale known-hosts entries for the guest names and IPs (`ssh-keygen -R`), and merge the PR. Wait for host comin to apply the merge so the base images include the rekeyed secret.
+    6. Start only `vm-kube-1.service` first and wait for `kube-1` to be Ready and Flux to be Ready on the fresh cluster.
+    7. Start `vm-kube-2.service` and then `vm-kube-3.service`, one at a time; verify nodes, the etcd member list, Flux, and hello workloads.
+- When removing a node, remove it from etcd before tearing down, update the config and `.sops.yaml` (remove its anchor/reference and rekey), and after the host switch stop `vm-<name>.service`, verify it is inactive, and remove the stale `/var/lib/vms/<name>/` state directory so it is not left on disk.
+- Per-guest resource values in `homelab.vm` are `vcpu`, `mem`, `diskSize`, `cpuQuota`, and `memoryHigh`. The current kube nodes use `cpuQuota = 150` and `memoryHigh = 2800` MiB. `CPUWeight=50` and `IOWeight=50` are fixed host-wide settings in `modules/vm-host.nix`, not per-guest `homelab.vm` options. `MemoryHigh` is a soft throttle, not a hard kill limit, to leave CPU/RAM for the WSL host and Windows. Do not rely on fixed values when adding nodes.
 - TAP devices are created declaratively with `systemd.network.netdevs` (`Kind = "tap"`, `tapConfig.User = "vms"`, `tapConfig.Group = "kvm"`). Networking, NAT, and `networking.hosts` are configured by `modules/vm-host.nix`; the host bridge uses `network.nix` so it cannot disagree with guest networking.
 - The NixOS modules contain no runtime shell scripts. Disk seeding uses direct `ExecStartPre` commands; Flux bootstrap uses k3s manifests and a sops template. Only operator scripts live in `scripts/`.
 
@@ -225,6 +269,7 @@ Commit both `.sops.yaml` and `secrets/homelab.yaml` in a PR. On a fresh boot the
 Security caveats:
 
 - All listed guest recipients share the same encrypted file. Every kube guest can decrypt both `k3s_cluster_token` and `flux_sops_age_key`; compromise of any guest host key exposes both. This is broad trust rather than least privilege; split secrets or use separate recipient sets if guest trust levels diverge.
+- Rotating `k3s_cluster_token` is not documented here and has no tested runbook; changing it requires coordinated updates and rejoin/rebuild of all servers, not just a secret edit and rolling restart.
 - K3s secrets-at-rest encryption is not configured. Kubernetes Secrets are stored in etcd without an encryption provider config; enable k3s secrets encryption and manage the encryption key separately if stronger at-rest protection is needed.
 
 comin reads the public `gitops` repo over HTTPS and needs no Git credentials. If the repo is ever made private, comin's remote `auth.access_token_path` needs a sops-nix secret path, but `homelab-wsl` currently has no sops wiring. Re-add `inputs.sops-nix.nixosModules.sops`, import `modules/secrets.nix` on the host, and add a host SSH public key recipient to `.sops.yaml` `keys` and `key_groups`, then run `sops updatekeys --yes secrets/homelab.yaml` before enabling token auth.
