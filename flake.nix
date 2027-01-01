@@ -9,11 +9,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    deploy-rs = {
-      url = "github:serokell/deploy-rs";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     dotfiles = {
       url = "github:ujaandas/dotfiles";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -46,7 +41,6 @@
     inputs@{
       self,
       nixpkgs,
-      deploy-rs,
       dotfiles,
       git-hooks,
       openwrt-imagebuilder,
@@ -187,7 +181,6 @@
             age
             cocogitto
             deadnix
-            pkgs.deploy-rs
             fluxcd
             gh
             git
@@ -208,64 +201,12 @@
         inherit (gitHooks) shellHook;
       };
 
-      # Checks to run during deployment
+      # Checks
       checks.${system} = {
         pre-commit-check = gitHooks;
-      }
-      // deploy-rs.lib.${system}.deployChecks self.deploy;
+      };
 
       # Formatting
       formatter.${system} = pkgs.nixfmt-tree;
-    }
-    // {
-      # VM deployments managed by deploy-rs
-      deploy = {
-        nodes = {
-          kube-1 = {
-            hostname = inventory.nodes.kube-1.ip;
-            sshUser = "root";
-            sshOpts = [
-              "-o"
-              "StrictHostKeyChecking=accept-new"
-            ];
-            autoRollback = true;
-            magicRollback = true;
-            profiles.system = {
-              user = "root";
-              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-1;
-            };
-          };
-
-          kube-2 = {
-            hostname = inventory.nodes.kube-2.ip;
-            sshUser = "root";
-            sshOpts = [
-              "-o"
-              "StrictHostKeyChecking=accept-new"
-            ];
-            autoRollback = true;
-            magicRollback = true;
-            profiles.system = {
-              user = "root";
-              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-2;
-            };
-          };
-
-          kube-3 = {
-            hostname = inventory.nodes.kube-3.ip;
-            sshUser = "root";
-            sshOpts = [
-              "-o"
-              "StrictHostKeyChecking=accept-new"
-            ];
-            autoRollback = true;
-            magicRollback = true;
-            profiles.system = {
-              user = "root";
-              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.kube-3;
-            };
-          };
-        };
-      };
     };
 }
