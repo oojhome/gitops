@@ -22,24 +22,6 @@ let
   stateDir = "/var/lib/vms";
   qemu = lib.getExe' pkgs.qemu_kvm "qemu-system-x86_64";
   ovmf = pkgs.OVMFFull;
-
-  prepareDisk = pkgs.writeShellApplication {
-    name = "vm-prepare-disk";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile ./vm-host/prepare-disk.sh;
-  };
-
-  tapUp = pkgs.writeShellApplication {
-    name = "vm-tap-up";
-    runtimeInputs = [ pkgs.iproute2 ];
-    text = builtins.readFile ./vm-host/tap-up.sh;
-  };
-
-  tapDown = pkgs.writeShellApplication {
-    name = "vm-tap-down";
-    runtimeInputs = [ pkgs.iproute2 ];
-    text = builtins.readFile ./vm-host/tap-down.sh;
-  };
 in
 {
   options.homelab.guests = lib.mkOption {
@@ -61,15 +43,13 @@ in
         internalInterfaces = [ "virbr0" ];
       };
 
-      extraHosts = lib.concatStringsSep "\n" (
-        lib.mapAttrsToList (name: node: "${node.ip} ${name}") nodes
-      );
+      hosts = lib.listToAttrs (map (name: lib.nameValuePair nodes.${name}.ip [ name ]) guests);
     };
 
     systemd = {
       services =
         lib.listToAttrs (
-          lib.concatMap (
+          map (
             name:
             let
               vm = nodes.${name};
@@ -78,92 +58,107 @@ in
               guest = self.nixosConfigurations.${name}.config;
               image = "${guest.system.build.image}/${guest.image.fileName}";
             in
-            [
-              {
-                name = "vm-${name}";
-                value = {
-                  description = "VM '${name}'";
-                  wantedBy = [ "multi-user.target" ];
-                  after = [
-                    "vm-tap-${name}.service"
-                    "systemd-networkd.service"
+            {
+              name = "vm-${name}";
+              value = {
+                description = "VM '${name}'";
+                wantedBy = [ "multi-user.target" ];
+                after = [ "systemd-networkd.service" ];
+                requires = [ "systemd-networkd.service" ];
+                restartIfChanged = false;
+                serviceConfig = {
+                  Type = "simple";
+                  User = "vms";
+                  Group = "kvm";
+                  Restart = "on-failure";
+                  RestartSec = "5s";
+                  StateDirectory = "vms/${name}";
+                  StateDirectoryMode = "0750";
+                  CPUQuota = "${toString vm.cpuQuota}%";
+                  CPUWeight = 50;
+                  IOWeight = 50;
+                  MemoryHigh = "${toString vm.memoryHigh}M";
+                  ExecStartPre = [
+                    "${pkgs.coreutils}/bin/cp --no-clobber --reflink=auto --sparse=always ${image} ${vmDir}/disk.qcow2"
+                    "${pkgs.coreutils}/bin/chmod u+w ${vmDir}/disk.qcow2"
+                    "${pkgs.coreutils}/bin/cp --no-clobber ${ovmf.variables} ${vmDir}/efi-vars.fd"
+                    "${pkgs.coreutils}/bin/chmod 0600 ${vmDir}/efi-vars.fd"
                   ];
-                  requires = [ "vm-tap-${name}.service" ];
-                  restartIfChanged = false;
-                  serviceConfig = {
-                    Type = "simple";
-                    User = "vms";
-                    Group = "kvm";
-                    Restart = "on-failure";
-                    RestartSec = "5s";
-                    StateDirectory = "vms/${name}";
-                    StateDirectoryMode = "0750";
-                    CPUQuota = "${toString vm.cpuQuota}%";
-                    CPUWeight = 50;
-                    IOWeight = 50;
-                    MemoryHigh = "${toString vm.memoryHigh}M";
-                    ExecStartPre = "${lib.getExe prepareDisk} ${image} ${vmDir} ${ovmf.variables}";
-                    ExecStart = lib.concatStringsSep " " [
-                      qemu
-                      "-name"
-                      name
-                      "-machine"
-                      "q35,accel=kvm"
-                      "-cpu"
-                      "host"
-                      "-smp"
-                      (toString vm.vcpu)
-                      "-m"
-                      "${toString vm.mem}M"
-                      "-drive"
-                      "if=pflash,format=raw,readonly=on,file=${ovmf.firmware}"
-                      "-drive"
-                      "if=pflash,format=raw,file=${vmDir}/efi-vars.fd"
-                      "-drive"
-                      "file=${vmDir}/disk.qcow2,format=qcow2,if=virtio,discard=unmap"
-                      "-device"
-                      "virtio-rng-pci"
-                      "-device"
-                      "virtio-net-pci,netdev=net0,mac=${vm.mac}"
-                      "-netdev"
-                      "tap,id=net0,ifname=${tap},script=no,downscript=no"
-                      "-nographic"
-                    ];
-                  };
+                  ExecStart = lib.concatStringsSep " " [
+                    qemu
+                    "-name"
+                    name
+                    "-machine"
+                    "q35,accel=kvm"
+                    "-cpu"
+                    "host"
+                    "-smp"
+                    (toString vm.vcpu)
+                    "-m"
+                    "${toString vm.mem}M"
+                    "-drive"
+                    "if=pflash,format=raw,readonly=on,file=${ovmf.firmware}"
+                    "-drive"
+                    "if=pflash,format=raw,file=${vmDir}/efi-vars.fd"
+                    "-drive"
+                    "file=${vmDir}/disk.qcow2,format=qcow2,if=virtio,discard=unmap"
+                    "-device"
+                    "virtio-rng-pci"
+                    "-device"
+                    "virtio-net-pci,netdev=net0,mac=${vm.mac}"
+                    "-netdev"
+                    "tap,id=net0,ifname=${tap},script=no,downscript=no"
+                    "-nographic"
+                  ];
                 };
-              }
-
-              {
-                name = "vm-tap-${name}";
-                value = {
-                  description = "Tap interface for VM '${name}'";
-                  wantedBy = [ "multi-user.target" ];
-                  before = [ "vm-${name}.service" ];
-                  partOf = [ "vm-${name}.service" ];
-                  after = [ "systemd-networkd.service" ];
-                  serviceConfig = {
-                    Type = "oneshot";
-                    RemainAfterExit = true;
-                    ExecStart = "${lib.getExe tapUp} ${tap} vms";
-                    ExecStop = "${lib.getExe tapDown} ${tap}";
-                  };
-                };
-              }
-            ]
-          ) (lib.attrNames nodes)
+              };
+            }
+          ) guests
         )
-        // {
-          # WSL masks firewall.service by default; forcing it loads the NAT rules needed by VMs.
-          firewall.enable = lib.mkForce true;
-        };
+        // lib.listToAttrs (
+          map (name: {
+            name = "vm-tap-${name}";
+            value = {
+              description = "Compatibility shim for VM '${name}' tap";
+              wantedBy = [ "multi-user.target" ];
+              before = [ "vm-${name}.service" ];
+              after = [ "systemd-networkd.service" ];
+              restartIfChanged = false;
+              unitConfig.X-StopOnRemoval = false;
+              serviceConfig = {
+                Type = "oneshot";
+                RemainAfterExit = true;
+                ExecStart = "${pkgs.coreutils}/bin/true";
+                ExecStop = "${pkgs.coreutils}/bin/true";
+              };
+            };
+          }) guests
+        );
 
       network = {
         enable = true;
 
-        netdevs.virbr0.netdevConfig = {
-          Name = "virbr0";
-          Kind = "bridge";
-        };
+        netdevs = {
+          virbr0.netdevConfig = {
+            Name = "virbr0";
+            Kind = "bridge";
+          };
+        }
+        // lib.listToAttrs (
+          map (name: {
+            name = "vm-${name}";
+            value = {
+              netdevConfig = {
+                Name = "vm-${name}";
+                Kind = "tap";
+              };
+              tapConfig = {
+                User = "vms";
+                Group = "kvm";
+              };
+            };
+          }) guests
+        );
 
         networks = {
           "20-vm-bridge" = {
