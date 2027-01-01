@@ -17,8 +17,12 @@ check:
     nix eval .#nixosConfigurations --apply 'builtins.mapAttrs (_: c: c.config.system.build.toplevel.drvPath)'
     nix eval .#devShells.x86_64-linux.default.drvPath
 
+# Check formatting without modifying files
+format-check:
+    treefmt --ci --walk git
+
 # Run all verification checks
-test: check lint
+ci: check lint format-check
 
 # Switch the WSL host (bootstrap/recovery only; prefer merging to main)
 switch:
