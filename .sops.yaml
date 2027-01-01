@@ -1,5 +1,4 @@
 keys:
-  - &homelab-host ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMy1PF+MJCDiMUlcZaL0dlTo1KUB1ylUt+15Pz9q34+N
   - &admin ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAt2m43iuLZ6DDQtzBKQNpI8BOoQC4gmnIeXxSiTpuCO
   - &kube-1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEo8xHFRtD/njoAj71cu/5gTIPxvc8w8W1u2U0E1IWoP
   - &kube-2 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGWbLVdyGuqUTYmdbUxAY8chvZST9WuJF3aKZWCoXnQr
@@ -8,7 +7,6 @@ creation_rules:
   - path_regex: secrets/.*\.yaml$
     key_groups:
       - age:
-          - *homelab-host
           - *admin
           - *kube-1
           - *kube-2

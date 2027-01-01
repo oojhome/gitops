@@ -84,7 +84,6 @@
           };
           modules = [
             dotfiles.inputs.home-manager.nixosModules.home-manager
-            sops-nix.nixosModules.sops
             wsl.nixosModules.default
             ./hosts/homelab-wsl
           ];
