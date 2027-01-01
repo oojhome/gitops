@@ -63,6 +63,9 @@
 
   services.resolved.enable = lib.mkForce false;
 
+  # WSL masks firewall.service by default; force it so NAT rules load for VMs.
+  systemd.services.firewall.enable = lib.mkForce true;
+
   wsl = {
     enable = true;
     defaultUser = username;
