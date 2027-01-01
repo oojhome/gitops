@@ -1,13 +1,54 @@
 {
+  dotfiles,
   lib,
+  pkgs,
   username,
   ...
 }:
 {
   imports = [
-    ../base.nix
+    dotfiles.nixosModules.common
+    ../../modules/comin.nix
+    ../../modules/secrets.nix
     ../../modules/vm-host.nix
   ];
+
+  system.stateVersion = "26.11";
+  networking.hostName = "homelab-wsl";
+
+  boot.enableContainers = true;
+  virtualisation.containers.enable = true;
+
+  programs = {
+    git.enable = true;
+    nix-ld.enable = true;
+  };
+
+  services.openssh = {
+    enable = true;
+    openFirewall = true;
+  };
+
+  users.users.${username} = {
+    isNormalUser = true;
+    description = username;
+    home = "/home/${username}";
+    shell = pkgs.zsh;
+    extraGroups = [ "wheel" ];
+    initialPassword = "password";
+  };
+
+  home-manager = {
+    useGlobalPkgs = true;
+    useUserPackages = true;
+    extraSpecialArgs = { inherit username; };
+    backupFileExtension = "bak";
+
+    users.${username} = {
+      imports = [ dotfiles.homeManagerModules.default ];
+      home.stateVersion = "26.11";
+    };
+  };
 
   # WSL manages eth0 and resolv.conf itself; only NAT VM traffic leaving eth0.
   networking = {
@@ -22,7 +63,4 @@
     defaultUser = username;
     wslConf.network.generateHosts = false;
   };
-
-  # The WSL host's networking.hostName is "homelab"; comin needs the flake attr.
-  services.comin.hostname = "homelab-wsl";
 }

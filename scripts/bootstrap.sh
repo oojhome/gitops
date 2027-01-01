@@ -9,7 +9,7 @@ if [ ! -f "$HOME/.ssh/id_ed25519" ]; then
   exit 1
 fi
 
-just switch homelab-wsl
+just switch
 echo "Waiting for nodes, Flux bootstrap, and hello..."
 
 node_count="$(nix eval --impure --raw --expr 'let nodes = (import ./guests/inventory.nix).nodes; in builtins.toString (builtins.length (builtins.filter (n: nodes.${n} ? bootstrap) (builtins.attrNames nodes)))')"

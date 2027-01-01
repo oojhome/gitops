@@ -52,7 +52,6 @@
       username = "ooj";
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      homelabHardware = ./hosts/homelab/hardware-configuration.nix;
       inventory = import ./guests/inventory.nix;
       adminKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAt2m43iuLZ6DDQtzBKQNpI8BOoQC4gmnIeXxSiTpuCO ooj@nixos";
 
@@ -73,25 +72,6 @@
     in
     {
       nixosConfigurations = {
-        homelab = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit
-              username
-              self
-              inventory
-              adminKey
-              ;
-          };
-          modules = [
-            dotfiles.inputs.home-manager.nixosModules.home-manager
-            sops-nix.nixosModules.sops
-            ./hosts/homelab
-          ]
-          ++ nixpkgs.lib.optionals (builtins.pathExists homelabHardware) [ homelabHardware ]
-          ++ nixpkgs.lib.optionals (!builtins.pathExists homelabHardware) [ ./hosts/homelab/fallback.nix ];
-        };
-
         homelab-wsl = nixpkgs.lib.nixosSystem {
           inherit system;
           specialArgs = inputs // {

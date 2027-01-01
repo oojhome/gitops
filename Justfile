@@ -20,9 +20,9 @@ check:
 # Run all verification checks
 test: check lint
 
-# Switch the current host (bootstrap/recovery only; prefer merging to main)
-switch host:
-    @scripts/switch-host.sh {{host}}
+# Switch the WSL host (bootstrap/recovery only; prefer merging to main)
+switch:
+    @scripts/switch-host.sh
 
 # Check commit messages follow Conventional Commits
 commits range="origin/main..HEAD":
