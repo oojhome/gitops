@@ -46,15 +46,11 @@ bootstrap:
 
 # Update flake.lock dependencies other than the pinned k8s bootstrap snapshot
 update:
-    nix flake update nixpkgs comin deploy-rs dotfiles git-hooks openwrt-imagebuilder sops-nix wsl
+    nix flake update nixpkgs comin dotfiles git-hooks openwrt-imagebuilder sops-nix wsl
 
 # Refresh the k8s bootstrap manifest snapshot in flake.lock
 update-k8s:
     nix flake update k8s
-
-# Deploy a VM with deploy-rs (skips flake checks due the known OpenWrt issue)
-deploy target:
-    deploy --skip-checks .#{{target}}
 
 # Build a package (e.g. just build openwrt)
 build target:
