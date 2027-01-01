@@ -220,11 +220,11 @@
     "k8s": {
       "flake": false,
       "locked": {
-        "lastModified": 1798682365,
-        "narHash": "sha256-BXqes9Az81NfTOzDvnwYUvMU+Pz5WesONOdq7/hvoEs=",
+        "lastModified": 1798826650,
+        "narHash": "sha256-sPBI+BvV0f4ICiRmPE4WEwyTGQIWRk4TMAGrZaOQeoA=",
         "owner": "oojhome",
         "repo": "k8s",
-        "rev": "238385540c2081c4b9d54489e2a3fd02b16c5080",
+        "rev": "473a698f712e2fcaf3a1a2de20d49594c89974b5",
         "type": "github"
       },
       "original": {
