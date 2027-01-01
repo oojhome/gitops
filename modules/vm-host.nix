@@ -6,19 +6,11 @@
   ...
 }:
 let
+  network = import ../network.nix;
   guests = config.homelab.guests;
   nodes = lib.listToAttrs (
     map (name: lib.nameValuePair name self.nixosConfigurations.${name}.config.homelab.vm) guests
   );
-  firstNode =
-    if guests == [ ] then
-      {
-        prefixLength = 24;
-        gateway = "10.0.0.1";
-      }
-    else
-      nodes.${builtins.head guests};
-  inherit (firstNode) prefixLength;
   stateDir = "/var/lib/vms";
   qemu = lib.getExe' pkgs.qemu_kvm "qemu-system-x86_64";
   ovmf = pkgs.OVMFFull;
@@ -143,7 +135,7 @@ in
         networks = {
           "20-vm-bridge" = {
             matchConfig.Name = "virbr0";
-            addresses = [ { Address = "${firstNode.gateway}/${toString prefixLength}"; } ];
+            addresses = [ { Address = "${network.gateway}/${toString network.prefixLength}"; } ];
             networkConfig.ConfigureWithoutCarrier = true;
           };
 
