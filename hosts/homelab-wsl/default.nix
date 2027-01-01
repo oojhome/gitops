@@ -30,6 +30,13 @@
     nix-ld.enable = true;
   };
 
+  # Host builds include the three VM disk images. Building them in parallel
+  # with the running VMs spikes CPU and memory enough to kill WSL.
+  nix.settings = {
+    max-jobs = 1;
+    cores = 1;
+  };
+
   services.openssh = {
     enable = true;
     openFirewall = true;
