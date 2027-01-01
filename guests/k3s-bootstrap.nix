@@ -1,35 +1,38 @@
 {
   config,
   inputs,
-  lib,
-  pkgs,
   ...
 }:
 let
-  fluxDir = "${inputs.k8s}/clusters/homelab/flux-system";
-  bootstrap = pkgs.writeShellApplication {
-    name = "k3s-flux-bootstrap";
-    runtimeInputs = [ pkgs.coreutils ];
-    text = builtins.readFile ./k3s-bootstrap.sh;
-  };
+  fluxDir = inputs.k8s + "/clusters/homelab/flux-system";
 in
 {
-  sops.secrets.flux_sops_age_key = {
-    restartUnits = [ "k3s-flux-bootstrap.service" ];
-  };
+  sops.secrets.flux_sops_age_key = { };
 
-  systemd.services.k3s-flux-bootstrap = {
-    description = "Apply pinned Flux bootstrap manifests";
-    after = [ "k3s.service" ];
-    wants = [ "k3s.service" ];
-    wantedBy = [ "multi-user.target" ];
-    environment.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
-    path = [ config.services.k3s.package ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      TimeoutStartSec = "720s";
-      ExecStart = "${lib.getExe bootstrap} ${fluxDir}";
+  sops.templates."flux-sops-age".content = ''
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: sops-age
+      namespace: flux-system
+    stringData:
+      age.agekey: ${config.sops.placeholder.flux_sops_age_key}
+  '';
+
+  services.k3s.manifests = {
+    "00-gotk-components" = {
+      target = "00-gotk-components.yaml";
+      source = fluxDir + "/gotk-components.yaml";
+    };
+    "02-gotk-sync" = {
+      target = "02-gotk-sync.yaml";
+      source = fluxDir + "/gotk-sync.yaml";
     };
   };
+
+  systemd.tmpfiles.rules = [
+    "L+ /var/lib/rancher/k3s/server/manifests/01-sops-age.yaml - - - - ${
+      config.sops.templates."flux-sops-age".path
+    }"
+  ];
 }
