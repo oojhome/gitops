@@ -11,12 +11,13 @@ fi
 just switch
 echo "Waiting for nodes and Flux..."
 
+expected_nodes="$(nix eval --raw .#nixosConfigurations.homelab-wsl.config.homelab.guests --apply 'g: builtins.toString (builtins.length g)')"
 kubeconfig="$HOME/.kube/homelab.yaml"
 nodes_ready=false
 for _ in $(seq 1 120); do
   if just kubeconfig >/dev/null 2>&1 &&
     KUBECONFIG="$kubeconfig" kubectl get nodes --no-headers 2>/dev/null |
-      awk '$2 == "Ready" { n++ } END { exit (n == 3 ? 0 : 1) }'; then
+      awk -v want="$expected_nodes" '$2 == "Ready" { n++ } END { exit (n == want ? 0 : 1) }'; then
     nodes_ready=true
     break
   fi
@@ -24,7 +25,7 @@ for _ in $(seq 1 120); do
 done
 if [ "$nodes_ready" != true ]; then
   KUBECONFIG="$kubeconfig" kubectl get nodes -o wide >&2 || true
-  echo "Timed out waiting for 3 Ready nodes." >&2
+  echo "Timed out waiting for ${expected_nodes} Ready nodes." >&2
   exit 1
 fi
 
