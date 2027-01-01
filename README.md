@@ -15,7 +15,7 @@ The previous homelab configuration is preserved on the `archive` branch.
 - `modules/vm-host.nix`: flat host VM module defining `homelab.guests`, TAP netdevs, networking, and QEMU services
 - `modules/comin.nix`, `modules/secrets.nix`: shared comin and sops-nix configuration
 - `scripts/`: operator-only scripts used by `just` and CI
-- `img/linksys-mx2000/`: OpenWrt image definition for the Linksys MX2000
+- `packages/linksys-mx2000.nix`: OpenWrt image definition for the Linksys MX2000
 - `flake.nix`: explicit `nixosConfigurations` for `homelab-wsl`, `kube-1`, `kube-2`, and `kube-3`, packages, dev shell, checks, formatter
 - `Justfile`: common tasks
 
@@ -177,7 +177,7 @@ nix develop . --command just edit-secrets
 
 ## OpenWrt
 
-`img/linksys-mx2000/` builds an OpenWrt image for the Linksys MX2000 (`qualcommax/ipq50xx`, profile `linksys_mx2000`).
+`packages/linksys-mx2000.nix` builds an OpenWrt image for the Linksys MX2000 (`qualcommax/ipq50xx`, profile `linksys_mx2000`).
 
 Known caveat: package evaluation fails on Linux due to IFD in `nix-openwrt-imagebuilder`. `just check`, `just ci`, and CI skip evaluating the OpenWrt package for now. `just build openwrt` remains available.
 
