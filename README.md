@@ -7,7 +7,8 @@ The previous homelab configuration is preserved on the `archive` branch.
 ## Layout
 
 - `.github/workflows/`: CI checks
-- `hosts/homelab-wsl/default.nix`: the only NixOS host configuration; it imports the dotfiles common module, home-manager, NixOS-WSL, comin, and the VM host module
+- `network.nix`: shared cluster network constants (`gateway`, `prefixLength`, `dns`) imported by both guest and host modules
+- `hosts/homelab-wsl/default.nix`: the only NixOS host configuration; the flake imports the home-manager and NixOS-WSL modules, and the host module imports the dotfiles common module, comin, and the VM host module
 - `guests/kube.nix`: k3s guest baseline (SSH/admin/sudo, comin, sops-nix, secrets, firewall, k3s server)
 - `guests/kube-1.nix`, `guests/kube-2.nix`, `guests/kube-3.nix`: explicit node definitions with hostname and `homelab.vm` settings
 - `guests/k3s-bootstrap.nix`: declarative Flux bootstrap for `kube-1`
@@ -23,11 +24,13 @@ The previous homelab configuration is preserved on the `archive` branch.
 
 `homelab-wsl` is a NixOS-WSL host that runs three QEMU VMs (`kube-1`, `kube-2`, `kube-3`) with UEFI and qcow2 disks. The VMs form a three-node k3s cluster with embedded etcd.
 
-Each guest declares its own `homelab.vm` options explicitly:
+Shared cluster network settings live in `network.nix` and are imported by both `modules/vm.nix` and `modules/vm-host.nix`. Changing the gateway, prefix length, or DNS updates both the host bridge and every guest together. Per-guest network options are limited to IP and MAC.
 
-- `kube-1`: `10.0.0.11`, MAC `02:00:00:00:00:11`, 2 vCPU, 2560 MiB RAM, 8192 MiB disk, `clusterInit = true`, Flux bootstrap
-- `kube-2`: `10.0.0.12`, MAC `02:00:00:00:00:12`, 2 vCPU, 2560 MiB RAM, 8192 MiB disk, joins `https://10.0.0.11:6443`
-- `kube-3`: `10.0.0.13`, MAC `02:00:00:00:00:13`, 2 vCPU, 2560 MiB RAM, 8192 MiB disk, joins `https://10.0.0.11:6443`
+Each guest declares its own `homelab.vm` resources explicitly:
+
+- `kube-1`: `10.0.0.11`, MAC `02:00:00:00:00:11`, 2 vCPU, 2560 MiB RAM, 8192 MiB disk, `cpuQuota = 150`, `memoryHigh = 2800`, `clusterInit = true`, Flux bootstrap
+- `kube-2`: `10.0.0.12`, MAC `02:00:00:00:00:12`, 2 vCPU, 2560 MiB RAM, 8192 MiB disk, `cpuQuota = 150`, `memoryHigh = 2800`, joins `https://10.0.0.11:6443`
+- `kube-3`: `10.0.0.13`, MAC `02:00:00:00:00:13`, 2 vCPU, 2560 MiB RAM, 8192 MiB disk, `cpuQuota = 150`, `memoryHigh = 2800`, joins `https://10.0.0.11:6443`
 
 `homelab.guests` on the host is the explicit list of guest configurations hosted there. The host reads each guest's `config.homelab.vm` from `self.nixosConfigurations.<name>`.
 
@@ -38,8 +41,8 @@ Run inside the dev shell (`nix develop`):
 | Command | Purpose |
 |---|---|
 | `just` | List recipes |
-| `just bootstrap` | Switch `homelab-wsl` (prompts) and wait for 3 Ready nodes and Flux |
-| `just kubeconfig` | Fetch `~/.kube/homelab.yaml` from `kube-1` and rewrite the API server to `10.0.0.11:6443` |
+| `just bootstrap` | Switch `homelab-wsl` (prompts) and wait for the configured guest count to be Ready plus Flux |
+| `just kubeconfig` | Fetch `~/.kube/homelab.yaml` from the configured bootstrap guest and rewrite the API server to its configured IP |
 | `just status` | Show nodes, Flux pods, and Flux kustomizations |
 | `just format` | Format all Nix files |
 | `just format-check` | Check formatting without modifying files |
@@ -48,19 +51,13 @@ Run inside the dev shell (`nix develop`):
 | `just ci` | Run `check`, `lint`, and `format-check` |
 | `just commits` | Check commit messages follow Conventional Commits |
 | `just edit-secrets` | Edit encrypted secrets with SOPS (uses `~/.ssh/id_ed25519`) |
-| `just switch` | Manually switch `homelab-wsl`; bootstrap/recovery only, prompts for confirmation |
+| `just switch` | Manually switch `homelab-wsl`; bootstrap/recovery only, verifies current hostname and prompts |
 | `just update` | Update `flake.lock` inputs other than the pinned `k8s` snapshot |
 | `just update-k8s` | Refresh the pinned `k8s` manifests in `flake.lock` |
 | `just build <target>` | Build a flake package (e.g. `just build openwrt`) |
 | `just clean` | Clean old Nix generations and garbage |
 
-There is no `deploy-rs` or Colmena integration. Manual recovery for a guest uses the standard NixOS remote switch path:
-
-```sh
-nixos-rebuild switch --flake .#kube-1 --target-host root@kube-1
-```
-
-The host is recovered with `just switch` or an equivalent local `nixos-rebuild`. Normal changes go through a PR and comin.
+`just switch` refuses to run unless `hostnamectl --static` reports `homelab-wsl`. It always prompts and is only a bootstrap/recovery path. `scripts/kubeconfig.sh` resolves the bootstrap guest (the `homelab.guests` entry with `services.k3s.clusterInit = true`) and its IP from the flake configuration using `nix eval`, so both the SSH target (`root@<guest>`) and API server address follow the config. `scripts/bootstrap.sh` derives the expected Ready node count from the same `homelab.guests` list (currently 3 servers).
 
 ## Fresh machine
 
@@ -91,7 +88,7 @@ The host is recovered with `just switch` or an equivalent local `nixos-rebuild`.
    just switch
    ```
 
-   `just switch` prompts for confirmation. `just bootstrap` runs the same guarded switch and then waits for the cluster.
+   `just switch` prompts for confirmation. The host has no default password (`initialPassword` is not set); log in as `ooj` with the admin SSH key from `flake.nix`, or use the WSL default user from Windows. OpenSSH sets `PermitRootLogin = "prohibit-password"` and `PasswordAuthentication = false`; user `ooj` gets `adminKey` as an authorized key, and `security.sudo.wheelNeedsPassword = false` makes passwordless wheel sudo explicit so admin-key-only access does not lock out administration.
 
 5. On a fresh cluster, the new k3s VMs generate their own SSH host keys, so they cannot decrypt the k3s token until those keys are enrolled in SOPS:
 
@@ -102,21 +99,25 @@ The host is recovered with `just switch` or an equivalent local `nixos-rebuild`.
    done
    ```
 
-   Add those `ssh-ed25519` lines to `.sops.yaml`, then rule them into the secret:
+   Add each key as an anchor in `.sops.yaml` under `keys` and add the matching `*kube-N` reference under `creation_rules.key_groups.age` (not merely as a comment or unused anchor), then update the encrypted secret:
 
    ```sh
-   sops updatekeys secrets/homelab.yaml
+   sops updatekeys --yes secrets/homelab.yaml
    ```
 
    Commit the updated `.sops.yaml` and `secrets/homelab.yaml` through the normal PR flow. comin on each guest picks up the new closure; no deploy step is required.
 
-6. Refresh kubeconfig and inspect:
+6. Fresh-cluster order matters: `just bootstrap` waits for exactly the `homelab.guests` count of Ready nodes and Flux, so it times out if run before the guest host keys are enrolled and comin has applied the updated secret. Start with `just switch`, enroll the keys, merge that PR, wait for comin/cluster formation, then use `just kubeconfig`, `just status`, or `just bootstrap` on the already-keyed cluster.
+
+7. Refresh kubeconfig and inspect:
 
    ```sh
    just kubeconfig
    export KUBECONFIG="$HOME/.kube/homelab.yaml"
    just status
    ```
+
+`scripts/kubeconfig.sh` disables SSH known-host checking because guest host keys live on their writable VM disks and change if a disk is reset. SSH runs over the local host-only bridge network, so the local host is the trust boundary. Restore host-key verification if the network topology changes.
 
 ## Deployment
 
@@ -128,52 +129,103 @@ Normal NixOS updates are pull-based via comin on `homelab-wsl` and all kube gues
 - Push risky changes to a `testing-<hostname>` branch (e.g. `testing-kube-1`); comin applies it with `switch-to-configuration test`, leaving the bootloader untouched so a reboot returns to the previous generation.
 - Merge to `main` for normal rollout. `main` uses `switch`.
 - Kernel/bootloader changes are staged and need a controlled reboot; comin does not reboot automatically.
+- comin's hostname is coupled to the flake attribute: by default it looks up `nixosConfigurations.<config.networking.hostName>`. Keep the flake attr, `networking.hostName`, and any explicit `services.comin.hostname` aligned; `homelab-wsl` is named to match its flake attr.
 
-Comin has no automatic post-deploy rollback. If `main` leaves a node unhealthy, recover with a fix commit, console/boot menu or previous generation, or the manual remote switch command above. There is no `deploy-rs` or Colmena.
+Comin has no automatic post-deploy rollback. There is no `deploy-rs` or Colmena. If `main` leaves a node unhealthy, recover with a fix commit or manual recovery.
+
+### Recovery
+
+Run manual guest recovery from the repo root on the host where guest names resolve (the host's `networking.hosts` maps `kube-1/2/3`). `nixos-rebuild` is available on NixOS, not from the dev shell itself:
+
+```sh
+nixos-rebuild switch --flake .#kube-1 --target-host root@kube-1
+```
+
+This requires `root@kube-1` to be reachable over the local bridge. The VMs run `-nographic`, so there is no interactive VM console or boot menu. If guest networking is broken or a guest cannot boot, remote `nixos-rebuild` and guest-side boot-menu rollback are unavailable; use host-level recovery, including stopping the VM service and resetting its state if needed. Host recovery uses `just switch` (only `homelab-wsl`, prompts); other hostnames are refused.
 
 ### VM host behavior
 
 - Each VM runs from its own writable disk and Nix store under `/var/lib/vms/<name>/`.
 - VM disks are copy-once. On first start, the host copies the guest qcow2 image into `/var/lib/vms/<name>/disk.qcow2` with `cp --no-clobber --reflink=auto --sparse=always` and seeds `efi-vars.fd` the same way. Later host switches build a new base image but do not replace existing VM disks.
-- Deleting `/var/lib/vms/<name>/` resets that VM from the current base image on its next start. The VM generates a new SSH host key, so re-enroll its public key in `.sops.yaml` and run `sops updatekeys secrets/homelab.yaml` if it is a k3s node.
-- `vm-*` services set `restartIfChanged = false`, so host switches do not restart running VMs.
-- Each VM has `CPUQuota=150%`, `CPUWeight=50`, `IOWeight=50`, and `MemoryHigh=2800M`. `MemoryHigh` is a soft throttle, not a hard kill limit, to leave CPU/RAM for the WSL host and Windows.
-- TAP devices are created declaratively with `systemd.network.netdevs` (`Kind = "tap"`, `tapConfig.User = "vms"`, `tapConfig.Group = "kvm"`). Networking, NAT, and `networking.hosts` are configured by `modules/vm-host.nix`.
+- Copy-once has a partial-copy risk: `cp --no-clobber` leaves any existing destination untouched. If the host was interrupted during first seeding, inspect or remove incomplete `disk.qcow2`/`efi-vars.fd` while the VM service is stopped before starting it again.
+- `vm-*` services set `restartIfChanged = false`, so host switches update unit definitions but do not restart running VMs. Changing `vcpu`, `mem`, `cpuQuota`, `memoryHigh`, or `mac` in a guest's `homelab.vm` has no effect until the corresponding host unit is restarted manually, one VM at a time on the host:
+
+  ```sh
+  sudo systemctl restart vm-kube-1.service
+  # wait for the node to become Ready, then repeat for kube-2 and kube-3
+  ```
+
+  Verify the new unit definition is active after host comin has applied the merge. Restarting a VM reboots the guest and briefly removes one etcd member; never restart all k3s servers at once. Keep the server count odd for etcd quorum; even server counts do not improve failure tolerance.
+- `diskSize` only affects newly built base images. Existing `/var/lib/vms/<name>/disk.qcow2` files are never resized or replaced; applying a new `diskSize` requires stopping the VM and resetting its state (destructive, see below).
+- Resetting `/var/lib/vms/<name>/` is not a casual operation. It requires stopping the VM service first, destroys the guest's writable disk, Nix store, and etcd membership/state (remove the member before reset if it was part of the cluster), removes both `disk.qcow2` and `efi-vars.fd`, and generates a new SSH host key on next boot. Re-enroll the new key in `.sops.yaml` and run `sops updatekeys --yes secrets/homelab.yaml` before bootstrapping it back into the cluster.
+- Resource values are per guest in `homelab.vm`. The current kube nodes use `cpuQuota = 150`, `cpuWeight`/`ioWeight = 50` in the unit, and `memoryHigh = 2800` MiB. `MemoryHigh` is a soft throttle, not a hard kill limit, to leave CPU/RAM for the WSL host and Windows. Do not rely on fixed global values when adding nodes.
+- TAP devices are created declaratively with `systemd.network.netdevs` (`Kind = "tap"`, `tapConfig.User = "vms"`, `tapConfig.Group = "kvm"`). Networking, NAT, and `networking.hosts` are configured by `modules/vm-host.nix`; the host bridge uses `network.nix` so it cannot disagree with guest networking.
 - The NixOS modules contain no runtime shell scripts. Disk seeding uses direct `ExecStartPre` commands; Flux bootstrap uses k3s manifests and a sops template. Only operator scripts live in `scripts/`.
 
 ### Flux bootstrap
 
 `kube-1` imports `guests/k3s-bootstrap.nix`. It uses `services.k3s.manifests` to place pinned `gotk-components.yaml` and `gotk-sync.yaml` from the `k8s` flake input in the k3s manifests directory. A `sops.templates` render provides the `flux-system/sops-age` Secret YAML, symlinked into the manifests directory with tmpfiles. Numeric names keep ordering: components, namespace, and CRDs (`00-gotk-components.yaml`) precede the sops secret (`01-sops-age.yaml`), which precedes sync (`02-gotk-sync.yaml`).
 
-The `k8s` input is pinned in `flake.lock`; refresh it with `just update-k8s` (not `just update`). Kubernetes apps are GitOps: images are built by `oojhome/containers` and pushed to GHCR, manifests live in `oojhome/k8s`, and Flux reconciles the apps path on `main`. Flux does not manage `flux-system`, so there is only one owner.
+The `sops.templates."flux-sops-age"` template sets `restartUnits = [ "k3s.service" ]`, so changing the rendered secret triggers k3s on `kube-1` to restart and re-read the manifests. For a normal value update, edit `secrets/homelab.yaml` (keep `flux_sops_age_key` a single-line private key, not a multi-line age key file with comments), merge the PR, and let comin apply it; no host switch or manual VM restart is needed. For a full age identity rotation, add the new public key to the `k8s` repo `.sops.yaml`, run `sops updatekeys --yes` on the k8s encrypted secrets, update the single-line private key in gitops, merge, and verify Flux can decrypt before removing the old recipient. If a manual re-read is ever needed for recovery, `ssh root@kube-1 systemctl restart k3s` is the guest-side fallback.
+
+The `k8s` input is pinned in `flake.lock`; refresh it with `just update-k8s` (not `just update`). After merging that PR, comin on `kube-1` applies the new pinned manifests through its normal closure switch; no host switch is required. Kubernetes apps are GitOps: images are built by `oojhome/containers` and pushed to GHCR, manifests live in `oojhome/k8s`, and Flux reconciles the apps path on `main`. Flux does not manage `flux-system`, so there is only one owner.
+
+## Adding or editing kube nodes
+
+To add a node, for example `kube-4`:
+
+1. Create `guests/kube-4.nix` with `imports = [ ./kube.nix ];`, set `networking.hostName = "kube-4";`, and declare explicit `homelab.vm` values (`ip`, `mac`, `vcpu`, `mem`, `diskSize`, `cpuQuota`, `memoryHigh`). Do not set `gateway`, `prefixLength`, or `dns` per guest; those come from `network.nix`. Only `kube-1` imports `k3s-bootstrap.nix` and sets `services.k3s.clusterInit = true`. Joiners set `services.k3s.serverAddr = "https://10.0.0.11:6443";`.
+2. Add an explicit `nixosConfigurations.kube-4` entry in `flake.nix`. There is no `mapAttrs` node factory. Keep its attr name equal to `networking.hostName` unless you also set `services.comin.hostname`.
+3. Add `"kube-4"` to `homelab.guests` in `hosts/homelab-wsl/default.nix`.
+4. Merge the first PR so the host creates and starts the new VM; read its SSH host key with `ssh root@kube-4 cat /etc/ssh/ssh_host_ed25519_key.pub`. Add a new `&kube-4` anchor under `.sops.yaml` `keys`, add `*kube-4` under `creation_rules.key_groups.age`, run `sops updatekeys --yes secrets/homelab.yaml`, and merge that PR so comin can apply the k3s config on the new guest.
+5. Watch etcd and quorum. Keep the server count odd; do not run an even-numbered etcd cluster if avoidable. Add servers one at a time and verify control-plane health between additions.
+
+Editing a node means changing only its explicit `guests/kube-N.nix` values, the matching flake entry when renaming/changing hostname, and `homelab.guests` when adding/removing. If you change `kube-1`'s IP or role, update the joiner `serverAddr` strings, any bootstrap scripts/addresses, and re-check `kubeconfig.sh` output; the script derives both the bootstrap guest name (`clusterInit = true`) and its IP from the flake configuration. Removing a server requires removing it from etcd first and updating `.sops.yaml` to drop its old anchor and `key_groups` reference, then running `sops updatekeys --yes secrets/homelab.yaml`.
 
 ## Secrets
 
 Secrets are managed with `sops-nix` and encrypted in `secrets/homelab.yaml` using SOPS native SSH-key age support. Only the k3s guests import sops-nix; `homelab-wsl` has no host secrets and no sops wiring.
 
-`.sops.yaml` lists these raw SSH public-key recipients:
+### Adding or editing secrets
+
+1. Edit the encrypted file in the dev shell with the admin key:
+
+   ```sh
+   nix develop . --command just edit-secrets
+   ```
+
+   Never commit plaintext secrets.
+2. Declare the secret on the guest, for example `sops.secrets.my_secret = { };` in `guests/kube.nix` or a node module. `modules/secrets.nix` supplies the default encrypted file and derives the host key path from `services.openssh.hostKeys`.
+3. Reference the decrypted file through `config.sops.secrets.my_secret.path` (which resolves under `/run/secrets/`). If a service reads it at startup, add that service to `restartUnits` on the secret (the existing `k3s_cluster_token` restarts `k3s.service`). For rendered templates, set `restartUnits` on `sops.templates.<name>` as done for `flux-sops-age`.
+
+For a guest's SSH host key, add a named anchor under `.sops.yaml` `keys` and reference it under `creation_rules.key_groups.age`; appending a raw public key elsewhere or leaving an unused anchor does not grant access. When a guest is reset or removed, delete its old anchor and reference (old anchor cleanup), keep the admin and remaining guest keys, and run:
+
+```sh
+sops updatekeys --yes secrets/homelab.yaml
+```
+
+Commit both `.sops.yaml` and `secrets/homelab.yaml` in a PR. On a fresh boot the guest generates its SSH host key on its writable disk, so that key must be enrolled before the guest can decrypt any secrets. The admin key can decrypt and rekey everything; back it up offline.
+
+### Current secrets and caveats
+
+`.sops.yaml` currently lists these raw SSH public-key recipients:
 
 - the admin user's SSH Ed25519 key (`~/.ssh/id_ed25519.pub`) for editing secrets locally;
 - the `kube-1/2/3` guest SSH Ed25519 keys for decrypting secrets inside each VM.
 
-`modules/secrets.nix` derives the ed25519 host key path from `config.services.openssh.hostKeys` and passes it to `sops.age.sshKeyFile`; there is no key conversion and no `/var/lib/sops-nix` age key. Each k3s VM decrypts `k3s_cluster_token` and `flux_sops_age_key` itself with its own `/etc/ssh/ssh_host_ed25519_key`.
-
 `secrets/homelab.yaml` holds:
 
 - `k3s_cluster_token`: shared k3s cluster token;
-- `flux_sops_age_key`: cluster age key used by Flux for SOPS-encrypted Kubernetes secrets.
+- `flux_sops_age_key`: cluster age key used by Flux for SOPS-encrypted Kubernetes secrets, stored as a single-line key so the rendered Secret YAML is valid.
 
-`flux_sops_age_key` is stored as a single-line age key so the sops template renders a valid Secret YAML manifest. `kube-1` renders it into `flux-system/sops-age`.
+`modules/secrets.nix` derives the ed25519 host key path from `config.services.openssh.hostKeys` and passes it to `sops.age.sshKeyFile`; there is no key conversion and no `/var/lib/sops-nix` age key.
 
-comin reads the public `gitops` repo over HTTPS and needs no Git credentials. If the repo is ever made private, configure the remote `auth.access_token_path` with a sops-nix secret path; never commit a token.
+Security caveats:
 
-The admin key can decrypt every secret and rekey recipients, so back it up offline. Guest host keys persist on VM disks; resetting a VM disk generates a new key, so add the new public key to `.sops.yaml`, run `sops updatekeys secrets/homelab.yaml`, and merge through a PR. Never bake private keys into images.
+- All listed guest recipients share the same encrypted file. Every kube guest can decrypt both `k3s_cluster_token` and `flux_sops_age_key`; compromise of any guest host key exposes both. This is broad trust rather than least privilege; split secrets or use separate recipient sets if guest trust levels diverge.
+- K3s secrets-at-rest encryption is not configured. Kubernetes Secrets are stored in etcd without an encryption provider config; enable k3s secrets encryption and manage the encryption key separately if stronger at-rest protection is needed.
 
-To edit secrets, run SOPS from the dev shell:
-
-```sh
-nix develop . --command just edit-secrets
-```
+comin reads the public `gitops` repo over HTTPS and needs no Git credentials. If the repo is ever made private, comin's remote `auth.access_token_path` needs a sops-nix secret path, but `homelab-wsl` currently has no sops wiring. Re-add `inputs.sops-nix.nixosModules.sops`, import `modules/secrets.nix` on the host, and add a host SSH public key recipient to `.sops.yaml` `keys` and `key_groups`, then run `sops updatekeys --yes secrets/homelab.yaml` before enabling token auth.
 
 ## OpenWrt
 
