@@ -32,7 +32,7 @@ switch:
 commits range="origin/main..HEAD":
     cog check --ignore-merge-commits --ignore-fixup-commits {{range}}
 
-# Edit encrypted host secrets
+# Edit encrypted guest secrets
 edit-secrets file="secrets/homelab.yaml":
     @scripts/edit-secrets.sh {{file}}
 
