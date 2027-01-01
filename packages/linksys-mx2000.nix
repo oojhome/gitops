@@ -20,7 +20,4 @@ openwrt-imagebuilder.lib.build {
     "htop"
     "tcpdump"
   ];
-
-  # Uncomment for custom configs
-  # files = customFiles;
 }
