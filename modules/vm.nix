@@ -4,6 +4,9 @@
   modulesPath,
   ...
 }:
+let
+  network = import ../network.nix;
+in
 {
   imports = [
     "${modulesPath}/profiles/qemu-guest.nix"
@@ -45,27 +48,6 @@
       type = lib.types.ints.positive;
       description = "MemoryHigh soft limit in MiB.";
     };
-
-    prefixLength = lib.mkOption {
-      type = lib.types.ints.between 0 32;
-      default = 24;
-      description = "IPv4 prefix length.";
-    };
-
-    gateway = lib.mkOption {
-      type = lib.types.str;
-      default = "10.0.0.1";
-      description = "Default IPv4 gateway.";
-    };
-
-    dns = lib.mkOption {
-      type = lib.types.listOf lib.types.str;
-      default = [
-        "1.1.1.1"
-        "8.8.8.8"
-      ];
-      description = "DNS servers.";
-    };
   };
 
   config = {
@@ -85,9 +67,9 @@
       networks."20-lan" = {
         matchConfig.Name = "en*";
         networkConfig = {
-          Address = [ "${config.homelab.vm.ip}/${toString config.homelab.vm.prefixLength}" ];
-          Gateway = config.homelab.vm.gateway;
-          DNS = config.homelab.vm.dns;
+          Address = [ "${config.homelab.vm.ip}/${toString network.prefixLength}" ];
+          Gateway = network.gateway;
+          DNS = network.dns;
           DHCP = "no";
           IPv6AcceptRA = false;
         };
