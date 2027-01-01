@@ -24,7 +24,7 @@ The previous homelab configuration is preserved on the `archive` branch.
 
 `homelab-wsl` is a NixOS-WSL host that runs three QEMU VMs (`kube-1`, `kube-2`, `kube-3`) with UEFI and qcow2 disks. The VMs form a three-node k3s cluster with embedded etcd.
 
-Shared cluster network settings live in `network.nix` and are imported by both `modules/vm.nix` and `modules/vm-host.nix`. Changing the gateway, prefix length, or DNS updates both the host bridge and every guest together. Per-guest network options are limited to IP and MAC.
+Shared cluster network settings live in `network.nix` and are imported by both `modules/vm.nix` and `modules/vm-host.nix`. Changing `gateway` or `prefixLength` updates both the host bridge and every guest together; changing `dns` updates guest resolvers only. Per-guest network options are limited to IP and MAC.
 
 Each guest declares its own `homelab.vm` resources explicitly:
 
@@ -99,7 +99,7 @@ Run inside the dev shell (`nix develop`):
    done
    ```
 
-   Add each key as an anchor in `.sops.yaml` under `keys` and add the matching `*kube-N` reference under `creation_rules.key_groups.age` (not merely as a comment or unused anchor), then update the encrypted secret:
+   Existing `.sops.yaml` already has `&kube-1`, `&kube-2`, and `&kube-3` anchors under `keys` and matching `*kube-N` references under `creation_rules.key_groups.age`. Replace the value of each existing anchor with the corresponding new guest host key; do not append duplicate anchors or duplicate references. If a node was removed or reset, remove its old anchor and `key_groups` reference as part of the same cleanup. Only then update the encrypted secret:
 
    ```sh
    sops updatekeys --yes secrets/homelab.yaml
@@ -146,7 +146,7 @@ This requires `root@kube-1` to be reachable over the local bridge. The VMs run `
 ### VM host behavior
 
 - Each VM runs from its own writable disk and Nix store under `/var/lib/vms/<name>/`.
-- VM disks are copy-once. On first start, the host copies the guest qcow2 image into `/var/lib/vms/<name>/disk.qcow2` with `cp --no-clobber --reflink=auto --sparse=always` and seeds `efi-vars.fd` the same way. Later host switches build a new base image but do not replace existing VM disks.
+- VM disks are copy-once. On first start, the host copies the guest qcow2 image into `/var/lib/vms/<name>/disk.qcow2` with `cp --no-clobber --reflink=auto --sparse=always` and seeds `efi-vars.fd` with plain `cp --no-clobber` (no reflink or sparse flags). Later host switches build a new base image but do not replace existing VM disks.
 - Copy-once has a partial-copy risk: `cp --no-clobber` leaves any existing destination untouched. If the host was interrupted during first seeding, inspect or remove incomplete `disk.qcow2`/`efi-vars.fd` while the VM service is stopped before starting it again.
 - `vm-*` services set `restartIfChanged = false`, so host switches update unit definitions but do not restart running VMs. Changing `vcpu`, `mem`, `cpuQuota`, `memoryHigh`, or `mac` in a guest's `homelab.vm` has no effect until the corresponding host unit is restarted manually, one VM at a time on the host:
 
@@ -157,7 +157,9 @@ This requires `root@kube-1` to be reachable over the local bridge. The VMs run `
 
   Verify the new unit definition is active after host comin has applied the merge. Restarting a VM reboots the guest and briefly removes one etcd member; never restart all k3s servers at once. Keep the server count odd for etcd quorum; even server counts do not improve failure tolerance.
 - `diskSize` only affects newly built base images. Existing `/var/lib/vms/<name>/disk.qcow2` files are never resized or replaced; applying a new `diskSize` requires stopping the VM and resetting its state (destructive, see below).
-- Resetting `/var/lib/vms/<name>/` is not a casual operation. It requires stopping the VM service first, destroys the guest's writable disk, Nix store, and etcd membership/state (remove the member before reset if it was part of the cluster), removes both `disk.qcow2` and `efi-vars.fd`, and generates a new SSH host key on next boot. Re-enroll the new key in `.sops.yaml` and run `sops updatekeys --yes secrets/homelab.yaml` before bootstrapping it back into the cluster.
+- Resetting a VM is destructive and is only a normal recovery path for joiners `kube-2` and `kube-3`. To reset a joiner, stop `vm-<name>.service` on the host, remove `/var/lib/vms/<name>/` (both `disk.qcow2` and `efi-vars.fd`), start `vm-<name>.service`, replace that guest's `.sops.yaml` anchor with its new SSH host key, run `sops updatekeys --yes secrets/homelab.yaml`, and merge; comin on the fresh guest then joins `kube-1` using its configured `serverAddr`. Verify the node becomes Ready before touching another member.
+- Do not reset `kube-1` standalone. `kube-1` has `clusterInit = true` and no `serverAddr`; wiping its disk starts a fresh embedded-etcd cluster and breaks `kube-2`/`kube-3`. Recover `kube-1` either by restoring an etcd snapshot with `k3s server --cluster-reset --cluster-reset-restore-path <snapshot>` (no automated etcd backup exists yet, so snapshot availability is not guaranteed), or by rebuilding all three nodes together: stop all VM services, remove all three `/var/lib/vms/kube-*` state directories, collect the new SSH host keys, replace all three `.sops.yaml` anchors (not append duplicates), run `sops updatekeys --yes secrets/homelab.yaml`, start `kube-1` first and wait for it before starting `kube-2` and `kube-3`, then verify nodes, Flux, and workloads.
+- When removing a node, remove it from etcd before tearing down, update the config and `.sops.yaml` (remove its anchor/reference and rekey), and after the host switch remove the stale `/var/lib/vms/<name>/` state directory so it is not left on disk.
 - Resource values are per guest in `homelab.vm`. The current kube nodes use `cpuQuota = 150`, `cpuWeight`/`ioWeight = 50` in the unit, and `memoryHigh = 2800` MiB. `MemoryHigh` is a soft throttle, not a hard kill limit, to leave CPU/RAM for the WSL host and Windows. Do not rely on fixed global values when adding nodes.
 - TAP devices are created declaratively with `systemd.network.netdevs` (`Kind = "tap"`, `tapConfig.User = "vms"`, `tapConfig.Group = "kvm"`). Networking, NAT, and `networking.hosts` are configured by `modules/vm-host.nix`; the host bridge uses `network.nix` so it cannot disagree with guest networking.
 - The NixOS modules contain no runtime shell scripts. Disk seeding uses direct `ExecStartPre` commands; Flux bootstrap uses k3s manifests and a sops template. Only operator scripts live in `scripts/`.
