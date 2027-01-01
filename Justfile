@@ -36,11 +36,11 @@ edit-secrets file="secrets/homelab.yaml":
 kubeconfig:
     @scripts/kubeconfig.sh
 
-# Show cluster, Flux, and hello status
+# Show cluster and Flux status
 status:
     @scripts/status.sh
 
-# Switch the WSL host and wait for k3s, Flux, and hello to come up
+# Switch the WSL host and wait for k3s and Flux to come up
 bootstrap:
     @scripts/bootstrap.sh
 

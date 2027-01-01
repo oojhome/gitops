@@ -41,19 +41,23 @@
     inputs@{
       self,
       nixpkgs,
-      dotfiles,
       git-hooks,
       openwrt-imagebuilder,
-      sops-nix,
-      wsl,
       ...
     }:
     let
       username = "ooj";
       system = "x86_64-linux";
       pkgs = nixpkgs.legacyPackages.${system};
-      inventory = import ./guests/inventory.nix;
       adminKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAt2m43iuLZ6DDQtzBKQNpI8BOoQC4gmnIeXxSiTpuCO ooj@nixos";
+      specialArgs = {
+        inherit
+          inputs
+          self
+          username
+          adminKey
+          ;
+      };
 
       gitHooks = git-hooks.lib.${system}.run {
         src = ./.;
@@ -73,77 +77,28 @@
     {
       nixosConfigurations = {
         homelab-wsl = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit
-              username
-              self
-              inventory
-              adminKey
-              ;
-          };
+          inherit system specialArgs;
           modules = [
-            dotfiles.inputs.home-manager.nixosModules.home-manager
-            wsl.nixosModules.default
+            inputs.dotfiles.inputs.home-manager.nixosModules.home-manager
+            inputs.wsl.nixosModules.default
             ./hosts/homelab-wsl
           ];
         };
 
         kube-1 = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit username inventory adminKey;
-          };
-          modules = [
-            dotfiles.inputs.home-manager.nixosModules.home-manager
-            sops-nix.nixosModules.sops
-            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
-            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
-            ./guests/base.nix
-            ./guests/vm.nix
-            ./modules/secrets.nix
-            ./guests/k3s.nix
-            ./guests/k3s-bootstrap.nix
-            { networking.hostName = "kube-1"; }
-          ];
+          inherit system specialArgs;
+          modules = [ ./guests/kube-1.nix ];
         };
 
         kube-2 = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit username inventory adminKey;
-          };
-          modules = [
-            dotfiles.inputs.home-manager.nixosModules.home-manager
-            sops-nix.nixosModules.sops
-            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
-            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
-            ./guests/base.nix
-            ./guests/vm.nix
-            ./modules/secrets.nix
-            ./guests/k3s.nix
-            { networking.hostName = "kube-2"; }
-          ];
+          inherit system specialArgs;
+          modules = [ ./guests/kube-2.nix ];
         };
 
         kube-3 = nixpkgs.lib.nixosSystem {
-          inherit system;
-          specialArgs = inputs // {
-            inherit username inventory adminKey;
-          };
-          modules = [
-            dotfiles.inputs.home-manager.nixosModules.home-manager
-            sops-nix.nixosModules.sops
-            "${nixpkgs.outPath}/nixos/modules/virtualisation/disk-image.nix"
-            "${nixpkgs.outPath}/nixos/modules/profiles/qemu-guest.nix"
-            ./guests/base.nix
-            ./guests/vm.nix
-            ./modules/secrets.nix
-            ./guests/k3s.nix
-            { networking.hostName = "kube-3"; }
-          ];
+          inherit system specialArgs;
+          modules = [ ./guests/kube-3.nix ];
         };
-
       };
 
       # Build packages or images

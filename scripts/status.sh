@@ -6,5 +6,4 @@ export KUBECONFIG="${KUBECONFIG:-$HOME/.kube/homelab.yaml}"
 
 kubectl get nodes -o wide
 kubectl -n flux-system get pods
-kubectl -n hello get pods -o wide
 flux get kustomizations

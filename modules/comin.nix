@@ -1,8 +1,8 @@
-{ comin, ... }:
+{ inputs, ... }:
 {
-  imports = [ comin.nixosModules.comin ];
+  imports = [ inputs.comin.nixosModules.comin ];
 
-  nixpkgs.overlays = [ comin.overlays.default ];
+  nixpkgs.overlays = [ inputs.comin.overlays.default ];
 
   services.comin = {
     enable = true;
