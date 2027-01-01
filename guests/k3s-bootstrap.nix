@@ -1,12 +1,12 @@
 {
   config,
-  k8s,
+  inputs,
   lib,
   pkgs,
   ...
 }:
 let
-  fluxDir = "${k8s}/clusters/homelab/flux-system";
+  fluxDir = "${inputs.k8s}/clusters/homelab/flux-system";
   bootstrap = pkgs.writeShellApplication {
     name = "k3s-flux-bootstrap";
     runtimeInputs = [ pkgs.coreutils ];

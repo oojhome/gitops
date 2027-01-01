@@ -1,5 +1,5 @@
 {
-  dotfiles,
+  inputs,
   lib,
   pkgs,
   username,
@@ -7,13 +7,19 @@
 }:
 {
   imports = [
-    dotfiles.nixosModules.common
+    inputs.dotfiles.nixosModules.common
     ../../modules/comin.nix
     ../../modules/vm-host.nix
   ];
 
   system.stateVersion = "26.11";
   networking.hostName = "homelab-wsl";
+
+  homelab.guests = [
+    "kube-1"
+    "kube-2"
+    "kube-3"
+  ];
 
   boot.enableContainers = true;
   virtualisation.containers.enable = true;
@@ -44,7 +50,7 @@
     backupFileExtension = "bak";
 
     users.${username} = {
-      imports = [ dotfiles.homeManagerModules.default ];
+      imports = [ inputs.dotfiles.homeManagerModules.default ];
       home.stateVersion = "26.11";
     };
   };
