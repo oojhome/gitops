@@ -1,4 +1,5 @@
 {
+  adminKey,
   inputs,
   lib,
   pkgs,
@@ -32,6 +33,10 @@
   services.openssh = {
     enable = true;
     openFirewall = true;
+    settings = {
+      PermitRootLogin = "prohibit-password";
+      PasswordAuthentication = false;
+    };
   };
 
   users.users.${username} = {
@@ -40,8 +45,10 @@
     home = "/home/${username}";
     shell = pkgs.zsh;
     extraGroups = [ "wheel" ];
-    initialPassword = "password";
+    openssh.authorizedKeys.keys = [ adminKey ];
   };
+
+  security.sudo.wheelNeedsPassword = false;
 
   home-manager = {
     useGlobalPkgs = true;

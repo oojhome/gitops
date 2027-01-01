@@ -9,15 +9,18 @@ in
 {
   sops.secrets.flux_sops_age_key = { };
 
-  sops.templates."flux-sops-age".content = ''
-    apiVersion: v1
-    kind: Secret
-    metadata:
-      name: sops-age
-      namespace: flux-system
-    stringData:
-      age.agekey: ${config.sops.placeholder.flux_sops_age_key}
-  '';
+  sops.templates."flux-sops-age" = {
+    content = ''
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: sops-age
+        namespace: flux-system
+      stringData:
+        age.agekey: ${config.sops.placeholder.flux_sops_age_key}
+    '';
+    restartUnits = [ "k3s.service" ];
+  };
 
   services.k3s.manifests = {
     "00-gotk-components" = {
