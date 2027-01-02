@@ -30,6 +30,10 @@ let
     #!/bin/sh
     uci -q batch <<'EOI'
     set system.@system[0].hostname='${hostname}'
+    set system.@system[0].timezone='UTC'
+    set system.@system[0].zonename='UTC'
+    set luci.main.mediaurlbase='/luci-static/openwrt-2020'
+    set luci.themes.OpenWrt2020='/luci-static/openwrt-2020'
     commit
     EOI
     exit 0
@@ -57,6 +61,7 @@ openwrt-imagebuilder.lib.build {
   packages = [
     "luci"
     "luci-ssl"
+    "luci-theme-openwrt-2020"
     "htop"
     "tcpdump"
     "-dnsmasq" # Remove standard dnsmasq...

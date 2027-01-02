@@ -66,9 +66,9 @@ update-k8s:
 build target:
     nix build .#{{target}}
 
-# Push an OpenWrt sysupgrade image to the router (see scripts/update-router.sh --help)
-update-router host="root@ax3000t" *args:
-    @scripts/update-router.sh "{{host}}" {{args}}
+# Push the latest OpenWrt sysupgrade image to the router over SSH
+update-router image="":
+    @scripts/update-router.sh {{image}}
 
 # Clean old Nix generations and garbage
 clean:
