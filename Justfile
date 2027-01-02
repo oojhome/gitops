@@ -62,9 +62,13 @@ update:
 update-k8s:
     nix flake update k8s
 
-# Build a package (e.g. just build openwrt)
+# Build a package (e.g. just build openwrt-ax3000t)
 build target:
     nix build .#{{target}}
+
+# Push an OpenWrt sysupgrade image to the router (see scripts/update-router.sh --help)
+update-router host="root@ax3000t" *args:
+    @scripts/update-router.sh "{{host}}" {{args}}
 
 # Clean old Nix generations and garbage
 clean:
