@@ -108,8 +108,8 @@
 
       # Build packages or images
       packages.${system} = {
-        openwrt = pkgs.callPackage ./packages/linksys-mx2000.nix {
-          inherit openwrt-imagebuilder;
+        openwrt-ax3000t = pkgs.callPackage ./packages/openwrt-ax3000t.nix {
+          inherit openwrt-imagebuilder adminKey;
         };
       };
 
