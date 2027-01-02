@@ -31,7 +31,7 @@ in
 openwrt-imagebuilder.lib.build {
   inherit pkgs files;
 
-  release = "25.12.5";
+  release = "25.12.7";
   target = "mediatek";
   variant = "filogic";
   # Stock-layout AX3000T profile (not the -ubootmod profile); verify on hardware.

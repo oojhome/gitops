@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  OPENWRT_RELEASE: "25.12.5"
+  OPENWRT_RELEASE: "25.12.7"
   OPENWRT_TARGET: "mediatek"
   OPENWRT_VARIANT: "filogic"
   OPENWRT_PROFILE: "xiaomi_mi-router-ax3000t"
