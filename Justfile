@@ -24,9 +24,15 @@ format-check:
 # Run all verification checks
 ci: check lint format-check
 
-# Switch the WSL host (bootstrap/recovery only; prefer merging to main)
+# Switch the host (bootstrap/recovery only; prefer merging to main)
 switch:
     @scripts/switch-host.sh
+
+# Roll microvm guests one at a time (kube-2, kube-3, kube-1)
+rollout-microvms:
+    @scripts/rollout-microvms.sh
+
+alias rollout := rollout-microvms
 
 # Check commit messages follow Conventional Commits
 commits range="origin/main..HEAD":
@@ -44,13 +50,13 @@ kubeconfig:
 status:
     @scripts/status.sh
 
-# Switch the WSL host and wait for k3s and Flux to come up
+# Switch the host and wait for k3s and Flux to come up
 bootstrap:
     @scripts/bootstrap.sh
 
 # Update flake.lock dependencies other than the pinned k8s bootstrap snapshot
 update:
-    nix flake update nixpkgs comin dotfiles git-hooks openwrt-imagebuilder sops-nix wsl
+    nix flake update nixpkgs comin disko dotfiles git-hooks microvm openwrt-imagebuilder sops-nix
 
 # Refresh the k8s bootstrap manifest snapshot in flake.lock
 update-k8s:

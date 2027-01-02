@@ -1,17 +1,14 @@
 {
   config,
+  inputs,
   lib,
-  modulesPath,
   ...
 }:
 let
   network = import ../network.nix;
 in
 {
-  imports = [
-    "${modulesPath}/profiles/qemu-guest.nix"
-    "${modulesPath}/virtualisation/disk-image.nix"
-  ];
+  imports = [ inputs.microvm.nixosModules.microvm ];
 
   options.homelab.vm = {
     ip = lib.mkOption {
@@ -36,7 +33,7 @@ in
 
     diskSize = lib.mkOption {
       type = lib.types.ints.positive;
-      description = "Disk image size in MiB.";
+      description = "Persistent /var volume size in MiB.";
     };
 
     cpuQuota = lib.mkOption {
@@ -51,21 +48,58 @@ in
   };
 
   config = {
-    boot.kernelParams = [ "console=ttyS0" ];
+    microvm = {
+      hypervisor = "qemu";
+      vcpu = config.homelab.vm.vcpu;
+      mem = config.homelab.vm.mem;
+      balloon = true;
 
-    image = {
-      format = "qcow2";
-      efiSupport = true;
+      interfaces = [
+        {
+          type = "tap";
+          id = "vm-${config.networking.hostName}";
+          mac = config.homelab.vm.mac;
+        }
+      ];
+
+      shares = [
+        {
+          source = "/nix/store";
+          mountPoint = "/nix/.ro-store";
+          tag = "ro-store";
+          proto = "virtiofs";
+        }
+      ];
+
+      # /var persists k3s state (/var/lib/rancher/k3s) and /var/lib/nixos.
+      # /etc persists SSH host keys and machine-id across restarts.
+      volumes = [
+        {
+          image = "var.img";
+          mountPoint = "/var";
+          size = config.homelab.vm.diskSize;
+          fsType = "ext4";
+          autoCreate = true;
+        }
+        {
+          image = "etc.img";
+          mountPoint = "/etc";
+          size = 64;
+          fsType = "ext4";
+          autoCreate = true;
+        }
+      ];
     };
 
-    virtualisation.diskSize = config.homelab.vm.diskSize;
+    boot.kernelModules = [ "tun" ];
 
     networking.useDHCP = false;
+    networking.useNetworkd = true;
 
     systemd.network = {
       enable = true;
       networks."20-lan" = {
-        matchConfig.Name = "en*";
+        matchConfig.MACAddress = config.homelab.vm.mac;
         networkConfig = {
           Address = [ "${config.homelab.vm.ip}/${toString network.prefixLength}" ];
           Gateway = network.gateway;
