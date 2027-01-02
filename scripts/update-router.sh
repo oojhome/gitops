@@ -73,4 +73,5 @@ fi
 
 echo "Flashing $(basename -- "$image") to $host"
 scp -O "$image" "$host:$remote"
-ssh "$host" 'sysupgrade -n /tmp/openwrt-sysupgrade.img' || true
+ssh "$host" 'sysupgrade -T /tmp/openwrt-sysupgrade.img'
+ssh "$host" 'sysupgrade /tmp/openwrt-sysupgrade.img' || true

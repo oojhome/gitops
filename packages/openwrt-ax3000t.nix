@@ -23,17 +23,58 @@ let
       "$out/packages/aarch64_cortex-a53.nix"
   '';
 
+  argon = pkgs.fetchurl {
+    url = "https://github.com/jerrykuku/luci-theme-argon/releases/download/v3.2.3/luci-theme-argon_3.2.3_all.ipk";
+    hash = "sha256-9fdsxUXmfDxIs/n2K50qGSaIQl7yS5VrQzffmTepk2s=";
+  };
+
+  extraPackages = {
+    "luci-theme-argon" = {
+      pname = "luci-theme-argon";
+      version = "3.2.3";
+      filename = "luci-theme-argon_3.2.3_all.ipk";
+      file = argon;
+      depends = [
+        "libc"
+        "luci-base"
+        "wget-ssl"
+        "ca-bundle"
+        "jsonfilter"
+        "ucode-mod-math"
+        "flock"
+        "coreutils"
+        "coreutils-timeout"
+      ];
+      provides = [ ];
+      type = "real";
+    };
+  };
+
   files = pkgs.runCommand "openwrt-ax3000t-files" { } ''
     mkdir -p $out/etc/uci-defaults $out/etc/dropbear
 
     cat > $out/etc/uci-defaults/99-homelab <<'EOF'
     #!/bin/sh
+
+    # Re-assert image-owned public config after keep-config sysupgrades.
+    cp /rom/etc/dropbear/authorized_keys /etc/dropbear/authorized_keys
+    chmod 0600 /etc/dropbear/authorized_keys
+
+    # Lock an untouched empty root password; LuCI/console password is set by
+    # the operator over key-only SSH after first boot.
+    if awk -F: '$1 == "root" { exit ($2 != "") }' /etc/shadow; then
+      sed -i 's|^root::|root:!:|' /etc/shadow
+    fi
+
     uci -q batch <<'EOI'
     set system.@system[0].hostname='${hostname}'
     set system.@system[0].timezone='UTC'
     set system.@system[0].zonename='UTC'
-    set luci.main.mediaurlbase='/luci-static/openwrt-2020'
-    set luci.themes.OpenWrt2020='/luci-static/openwrt-2020'
+    set dropbear.@dropbear[0].PasswordAuth='off'
+    set dropbear.@dropbear[0].RootPasswordAuth='off'
+    set dropbear.@dropbear[0].RootLogin='1'
+    set luci.main.mediaurlbase='/luci-static/argon'
+    set luci.themes.Argon='/luci-static/argon'
     commit
     EOI
     exit 0
@@ -45,11 +86,16 @@ let
     EOF
 
     chmod 0755 $out/etc/uci-defaults/99-homelab
-    chmod 0644 $out/etc/dropbear/authorized_keys
+    chmod 0600 $out/etc/dropbear/authorized_keys
   '';
 in
 openwrt-imagebuilder.lib.build {
-  inherit pkgs files cachePath;
+  inherit
+    pkgs
+    files
+    cachePath
+    extraPackages
+    ;
 
   inherit release;
   target = "mediatek";
@@ -61,7 +107,7 @@ openwrt-imagebuilder.lib.build {
   packages = [
     "luci"
     "luci-ssl"
-    "luci-theme-openwrt-2020"
+    "luci-theme-argon"
     "htop"
     "tcpdump"
     "-dnsmasq" # Remove standard dnsmasq...
