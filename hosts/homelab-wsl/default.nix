@@ -10,6 +10,7 @@
   imports = [
     inputs.dotfiles.nixosModules.common
     ../../modules/comin.nix
+    ../../modules/nix-gc.nix
     ../../modules/vm-host.nix
   ];
 
