@@ -1,16 +1,13 @@
 name: Firmware
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
     tags:
       - "firmware-v*"
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   OPENWRT_RELEASE: "24.10.8"
@@ -52,43 +49,8 @@ jobs:
           (cd dist && sha256sum -- * > SHA256SUMS)
           cat dist/SHA256SUMS
 
-  release:
-    needs: build
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/firmware-v')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Install Nix
-        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
-        with:
-          extra_nix_config: |
-            experimental-features = nix-command flakes
-
-      - name: Build firmware and checksums
-        shell: bash
-        run: |
-          set -euo pipefail
-          nix build ".#${FIRMWARE_PACKAGE}" --out-link result
-          mkdir -p dist
-          images=()
-          while IFS= read -r image; do
-            images+=("$image")
-          done < <(find -L result -maxdepth 1 -type f -name '*sysupgrade*' | sort)
-          if [ "${#images[@]}" -eq 0 ]; then
-            echo "No sysupgrade image found in result/" >&2
-            ls -la result/ >&2
-            exit 1
-          fi
-          for image in "${images[@]}"; do
-            cp -L "$image" dist/
-          done
-          (cd dist && sha256sum -- * > SHA256SUMS)
-          cat dist/SHA256SUMS
-
       - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/firmware-v')
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
