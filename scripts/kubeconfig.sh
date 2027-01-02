@@ -7,7 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 bootstrap="$(nix eval --raw .#nixosConfigurations --apply '
   configs:
   let
-    guests = configs.homelab-wsl.config.homelab.guests;
+    guests = configs.homelab.config.homelab.guests;
     bootstrap = builtins.head (
       builtins.filter (name: configs.${name}.config.services.k3s.clusterInit) guests
     );

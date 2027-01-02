@@ -1,7 +1,6 @@
 {
   adminKey,
   inputs,
-  lib,
   pkgs,
   username,
   ...
@@ -11,11 +10,15 @@
     inputs.dotfiles.nixosModules.common
     ../../modules/comin.nix
     ../../modules/nix-gc.nix
-    ../../modules/vm-host.nix
+    ../../modules/microvm-host.nix
+    inputs.microvm.nixosModules.host
+    inputs.disko.nixosModules.disko
+    ./disko.nix
   ];
 
   system.stateVersion = "26.11";
-  networking.hostName = "homelab-wsl";
+  networking.hostName = "homelab";
+  time.timeZone = "UTC";
 
   homelab.guests = [
     "kube-1"
@@ -23,19 +26,15 @@
     "kube-3"
   ];
 
-  boot.enableContainers = true;
-  virtualisation.containers.enable = true;
+  boot.loader = {
+    systemd-boot.enable = true;
+    efi.efiSysMountPoint = "/boot";
+    efi.canTouchEfiVariables = true;
+  };
 
   programs = {
     git.enable = true;
     nix-ld.enable = true;
-  };
-
-  # Host builds include the three VM disk images. Building them in parallel
-  # with the running VMs spikes CPU and memory enough to kill WSL.
-  nix.settings = {
-    max-jobs = 1;
-    cores = 1;
   };
 
   services.openssh = {
@@ -46,6 +45,10 @@
       PasswordAuthentication = false;
     };
   };
+
+  services.resolved.enable = true;
+
+  users.users.root.openssh.authorizedKeys.keys = [ adminKey ];
 
   users.users.${username} = {
     isNormalUser = true;
@@ -70,20 +73,23 @@
     };
   };
 
-  # WSL manages eth0 and resolv.conf itself; only NAT VM traffic leaving eth0.
   networking = {
-    nat.externalInterface = "eth0";
-    useDHCP = lib.mkForce false;
+    useNetworkd = true;
+    useDHCP = false;
+    nat = {
+      enable = true;
+      # Placeholder: change to the host's WAN interface name.
+      externalInterface = "eno1";
+    };
   };
 
-  services.resolved.enable = lib.mkForce false;
-
-  # WSL masks firewall.service by default; force it so NAT rules load for VMs.
-  systemd.services.firewall.enable = lib.mkForce true;
-
-  wsl = {
-    enable = true;
-    defaultUser = username;
-    wslConf.network.generateHosts = false;
+  # Placeholder: change "eno1" to the host's WAN interface name.
+  systemd.network.networks."10-wan" = {
+    matchConfig.Name = "eno1";
+    linkConfig.RequiredForOnline = "routable";
+    networkConfig = {
+      DHCP = "ipv4";
+      IPv6AcceptRA = true;
+    };
   };
 }

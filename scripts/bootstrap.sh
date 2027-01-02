@@ -11,7 +11,7 @@ fi
 just switch
 echo "Waiting for nodes and Flux..."
 
-expected_nodes="$(nix eval --raw .#nixosConfigurations.homelab-wsl.config.homelab.guests --apply 'g: builtins.toString (builtins.length g)')"
+expected_nodes="$(nix eval --raw .#nixosConfigurations.homelab.config.homelab.guests --apply 'g: builtins.toString (builtins.length g)')"
 kubeconfig="$HOME/.kube/homelab.yaml"
 nodes_ready=false
 for _ in $(seq 1 120); do

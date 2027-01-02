@@ -9,6 +9,11 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     dotfiles = {
       url = "github:ujaandas/dotfiles";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -24,15 +29,15 @@
       flake = false;
     };
 
+    microvm = {
+      url = "github:microvm-nix/microvm.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     openwrt-imagebuilder.url = "github:astro/nix-openwrt-imagebuilder";
 
     sops-nix = {
       url = "github:Mic92/sops-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
-    wsl = {
-      url = "github:nix-community/NixOS-WSL/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
@@ -76,12 +81,12 @@
     in
     {
       nixosConfigurations = {
-        homelab-wsl = nixpkgs.lib.nixosSystem {
+        homelab = nixpkgs.lib.nixosSystem {
           inherit system specialArgs;
           modules = [
+            inputs.dotfiles.nixosModules.common
             inputs.dotfiles.inputs.home-manager.nixosModules.home-manager
-            inputs.wsl.nixosModules.default
-            ./hosts/homelab-wsl
+            ./hosts/homelab
           ];
         };
 
