@@ -8,9 +8,8 @@
 {
   imports = [
     inputs.sops-nix.nixosModules.sops
-    ../modules/comin.nix
     ../modules/secrets.nix
-    ../modules/vm.nix
+    ../modules/microvm.nix
   ];
 
   system.stateVersion = "26.11";
